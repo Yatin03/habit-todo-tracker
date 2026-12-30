@@ -1,52 +1,123 @@
+from datetime import date
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from habitgit import store
 from habitgit.server import create_app
 from tests.conftest import commit_count
 
+TODAY = date(2026, 12, 30)
 HOST = {"host": "127.0.0.1:8765"}
 WRITE = {**HOST, "origin": "http://127.0.0.1:8765", "x-habitgit": "1"}
-BODY = {"done": True}
 
 
 def _client(root: Path) -> TestClient:
-    return TestClient(create_app(root), base_url="http://127.0.0.1:8765")
+    return TestClient(create_app(root, today_fn=lambda: TODAY), base_url="http://127.0.0.1:8765")
 
 
-def test_read_habits_and_year(root: Path) -> None:
+def test_dashboard_reports_habits_and_stats(root: Path) -> None:
+    store.set_done(root, "reading", TODAY, True, today=TODAY)
+    body = _client(root).get("/api/dashboard", headers=HOST).json()
+    assert body["today"] == "2026-12-30"
+    habit = body["habits"][0]
+    assert habit["id"] == "reading"
+    assert habit["done_today"] is True
+    assert habit["current_streak"] == 1
+    assert habit["schedule"] == {"type": "daily"}
+
+
+def test_year_endpoint_returns_every_day_with_states(root: Path) -> None:
+    store.set_done(root, "reading", date(2026, 12, 29), True, today=TODAY)
+    body = _client(root).get("/api/year/2026", headers=HOST).json()
+    days = {d["day"]: d for d in body["days"]}
+    assert len(body["days"]) == 365
+    assert days["2026-12-29"]["habits"]["reading"] == "done"
+    assert days["2026-12-28"]["habits"]["reading"] == "missed"
+    assert days["2026-12-30"]["habits"]["reading"] == "open"
+    assert days["2026-12-31"]["habits"]["reading"] == "future"
+    assert days["2026-12-31"]["overall"] is None
+
+
+def test_create_edit_archive_and_reorder_over_the_api(root: Path) -> None:
     client = _client(root)
-    assert client.get("/api/habits", headers=HOST).json()[0]["id"] == "reading"
-    cells = client.get("/api/habits/reading/year/2026", headers=HOST).json()
-    assert len(cells) == 365
+    created = client.post(
+        "/api/habits",
+        json={
+            "name": "Gym",
+            "icon": "dumbbell",
+            "colour": "indigo",
+            "schedule": {"type": "per_week", "times": 3},
+        },
+        headers=WRITE,
+    )
+    assert created.status_code == 201 and created.json() == {"id": "gym"}
+    assert client.patch("/api/habits/gym", json={"name": "Lift"}, headers=WRITE).status_code == 200
+    assert (
+        client.patch("/api/habits/gym", json={"archived": True}, headers=WRITE).status_code == 200
+    )
+    assert (
+        client.put("/api/habits/order", json={"ids": ["gym", "reading"]}, headers=WRITE).status_code
+        == 200
+    )
+    names = [h.name for h in store.load_habits(root)]
+    assert names == ["Lift", "Reading"]
 
 
-def test_write_from_same_origin_commits(root: Path) -> None:
+def test_bad_schedule_is_a_400_not_a_500(root: Path) -> None:
+    bad = {
+        "name": "X",
+        "icon": "book",
+        "colour": "teal",
+        "schedule": {"type": "weekdays", "days": []},
+    }
+    response = _client(root).post("/api/habits", json=bad, headers=WRITE)
+    assert response.status_code == 400
+    assert "weekday" in response.json()["detail"]
+
+
+def test_tick_over_the_api_commits_once(root: Path) -> None:
     client = _client(root)
-    r = client.put("/api/habits/reading/days/2026-12-30", json=BODY, headers=WRITE)
-    assert r.status_code == 200 and r.json() == {"changed": True}
-    assert commit_count(root) == 3
+    before = commit_count(root)
+    r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=WRITE)
+    assert r.json() == {"changed": True}
+    assert commit_count(root) == before + 1
+
+
+def test_future_tick_over_the_api_is_400(root: Path) -> None:
+    r = _client(root).put("/api/habits/reading/days/2027-01-01", json={"done": True}, headers=WRITE)
+    assert r.status_code == 400
+
+
+def test_history_endpoint_returns_labelled_commits(root: Path) -> None:
+    store.set_done(root, "reading", TODAY, True, today=TODAY)
+    entries = _client(root).get("/api/history", headers=HOST).json()
+    assert entries[0]["verb"] == "done" and entries[0]["day"] == "2026-12-30"
 
 
 def test_cross_origin_write_is_refused(root: Path) -> None:
     client = _client(root)
     evil = {**WRITE, "origin": "https://evil.example"}
-    assert (
-        client.put("/api/habits/reading/days/2026-12-30", json=BODY, headers=evil).status_code
-        == 403
-    )
-    assert commit_count(root) == 2
+    before = commit_count(root)
+    r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=evil)
+    assert r.status_code == 403
+    assert commit_count(root) == before
 
 
 def test_write_without_custom_header_is_refused(root: Path) -> None:
     client = _client(root)
     no_header = {k: v for k, v in WRITE.items() if k != "x-habitgit"}
-    assert (
-        client.put("/api/habits/reading/days/2026-12-30", json=BODY, headers=no_header).status_code
-        == 403
-    )
+    r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=no_header)
+    assert r.status_code == 403
+
+
+def test_write_without_origin_is_refused(root: Path) -> None:
+    client = _client(root)
+    no_origin = {k: v for k, v in WRITE.items() if k != "origin"}
+    r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=no_origin)
+    assert r.status_code == 403
 
 
 def test_dns_rebinding_host_is_refused(root: Path) -> None:
     client = _client(root)
-    assert client.get("/api/habits", headers={"host": "evil.example:8765"}).status_code == 403
+    assert client.get("/api/dashboard", headers={"host": "evil.example:8765"}).status_code == 403

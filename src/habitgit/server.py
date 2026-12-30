@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -13,53 +13,205 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from habitgit import store
-from habitgit.core import year_cells
+from habitgit.core import (
+    HeatState,
+    Schedule,
+    completion_rate_30,
+    current_streak,
+    day_state,
+    local_today,
+    longest_streak,
+    overall_level,
+    rate_parts_30,
+    week_done,
+    year_days,
+)
+from habitgit.store import HabitDef
 
 PORT = 8765
-ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-ALLOWED_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 STATIC_DIR = Path(__file__).parent / "static"
+T = TypeVar("T")
+
+
+class ScheduleIn(BaseModel):
+    type: str
+    days: list[str] = []
+    times: int = 0
+
+
+class HabitIn(BaseModel):
+    name: str
+    icon: str
+    colour: str
+    schedule: ScheduleIn
+
+
+class HabitPatch(BaseModel):
+    name: str | None = None
+    icon: str | None = None
+    colour: str | None = None
+    schedule: ScheduleIn | None = None
+    archived: bool | None = None
+
+
+class OrderIn(BaseModel):
+    ids: list[str]
 
 
 class DayBody(BaseModel):
     done: bool
 
 
-def create_app(root: Path) -> FastAPI:
+def _run(action: Callable[[], T]) -> T:
+    """Turn domain errors into 400s with a readable message."""
+    try:
+        return action()
+    except (store.StoreError, ValueError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+def _schedule(data: ScheduleIn) -> Schedule:
+    return Schedule.from_dict(data.model_dump())
+
+
+def _habit_view(habit: HabitDef, done: set[date], today: date) -> dict[str, Any]:
+    schedule = habit.schedule
+    view: dict[str, Any] = {
+        "id": habit.id,
+        "name": habit.name,
+        "icon": habit.icon,
+        "colour": habit.colour,
+        "archived": habit.archived,
+        "schedule": schedule.to_dict(),
+        "scheduled_today": schedule.is_slot(today),
+        "done_today": today in done,
+        "current_streak": current_streak(schedule, done, today),
+        "longest_streak": longest_streak(schedule, done, today),
+        "rate_30": completion_rate_30(schedule, done, today),
+        "week": None,
+    }
+    if schedule.kind == "per_week":
+        view["week"] = {"done": week_done(done, today), "target": schedule.times}
+    return view
+
+
+def _dict_states(
+    habits: Iterable[HabitDef], day: date, done: dict[str, set[date]], today: date
+) -> dict[str, HeatState]:
+    return {h.id: day_state(h.schedule, day in done.get(h.id, set()), day, today) for h in habits}
+
+
+def create_app(
+    root: Path,
+    port: int = PORT,
+    today_fn: Callable[[], date] = local_today,
+) -> FastAPI:
     app = FastAPI(title="HabitGit", docs_url=None, redoc_url=None, openapi_url=None)
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
     @app.middleware("http")
     async def guard(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        # Host check blocks DNS rebinding; Origin + custom header block cross-site writes.
-        if request.headers.get("host") not in ALLOWED_HOSTS:
+        # Host check blocks DNS rebinding. Origin plus a custom header block cross-site writes.
+        if request.headers.get("host") not in allowed_hosts:
             return JSONResponse({"detail": "bad host"}, status_code=403)
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
-            if origin not in ALLOWED_ORIGINS or request.headers.get("x-habitgit") != "1":
+            if origin not in allowed_origins or request.headers.get("x-habitgit") != "1":
                 return JSONResponse({"detail": "cross-origin write refused"}, status_code=403)
         response: Response = await call_next(request)
         return response
 
-    @app.get("/api/habits")
-    def habits() -> list[dict[str, Any]]:
-        return store.load_habits(root)
+    @app.get("/api/dashboard")
+    def dashboard() -> dict[str, Any]:
+        today = today_fn()
+        done = store.all_done(root)
+        habits = store.load_habits(root)
+        completed = owed = 0
+        for habit in habits:
+            if not habit.archived:
+                c, o = rate_parts_30(habit.schedule, done.get(habit.id, set()), today)
+                completed, owed = completed + c, owed + o
+        return {
+            "today": today.isoformat(),
+            "habits": [_habit_view(h, done.get(h.id, set()), today) for h in habits],
+            "overall_rate_30": completed / owed if owed else None,
+        }
 
-    @app.get("/api/habits/{habit_id}/year/{year}")
-    def year(habit_id: str, year: int) -> list[dict[str, Any]]:
-        if habit_id not in store.habit_ids(root):
-            raise HTTPException(404, "unknown habit")
-        done = store.done_days(root, habit_id, year)
-        cells = year_cells(year, done, date.today())
-        return [{"day": c.day.isoformat(), "done": c.done, "future": c.future} for c in cells]
+    @app.get("/api/year/{year}")
+    def year(year: int) -> dict[str, Any]:
+        today = today_fn()
+        done = store.all_done(root)
+        habits = store.load_habits(root)
+        # Overall is the share of scheduled, active daily or weekday habits done that day.
+        ratio_habits = [h for h in habits if not h.archived and h.schedule.kind != "per_week"]
+        days = []
+        for day in year_days(year):
+            states = _dict_states(habits, day, done, today)
+            overall = None
+            if day <= today:
+                overall = overall_level(states[h.id] for h in ratio_habits)
+            days.append(
+                {
+                    "day": day.isoformat(),
+                    "overall": overall,
+                    "habits": {hid: st.value for hid, st in states.items()},
+                }
+            )
+        return {"year": year, "today": today.isoformat(), "days": days}
+
+    @app.get("/api/history")
+    def history(limit: int = 200) -> list[dict[str, Any]]:
+        return [
+            {
+                "sha": e.sha,
+                "when": e.when.isoformat(),
+                "subject": e.subject,
+                "habit_id": e.habit_id,
+                "verb": e.verb,
+                "day": e.day.isoformat() if e.day else None,
+            }
+            for e in _run(lambda: store.history(root, min(max(limit, 1), 1000)))
+        ]
+
+    @app.post("/api/habits", status_code=201)
+    def create_habit(body: HabitIn) -> dict[str, Any]:
+        habit = _run(
+            lambda: store.add_habit(
+                root, body.name, body.icon, body.colour, _schedule(body.schedule)
+            )
+        )
+        return {"id": habit.id}
+
+    @app.patch("/api/habits/{habit_id}")
+    def patch_habit(habit_id: str, body: HabitPatch) -> dict[str, Any]:
+        _run(
+            lambda: store.update_habit(
+                root,
+                habit_id,
+                name=body.name,
+                icon=body.icon,
+                colour=body.colour,
+                schedule=_schedule(body.schedule) if body.schedule else None,
+                archived=body.archived,
+            )
+        )
+        return {"id": habit_id}
+
+    @app.put("/api/habits/order")
+    def order_habits(body: OrderIn) -> dict[str, bool]:
+        _run(lambda: store.reorder_habits(root, body.ids))
+        return {"ok": True}
 
     @app.put("/api/habits/{habit_id}/days/{day}")
     def set_day(habit_id: str, day: str, body: DayBody) -> dict[str, bool]:
-        try:
-            changed = store.set_done(root, habit_id, date.fromisoformat(day), body.done)
-        except store.StoreError as exc:
-            raise HTTPException(400, str(exc)) from exc
+        changed = _run(
+            lambda: store.set_done(
+                root, habit_id, _run(lambda: date.fromisoformat(day)), body.done, today_fn()
+            )
+        )
         return {"changed": changed}
 
     if STATIC_DIR.joinpath("index.html").exists():
