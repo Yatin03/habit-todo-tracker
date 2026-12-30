@@ -7,6 +7,8 @@ folder of YAML files, in a git repo you own. Nothing leaves your machine.
 
 - **Today:** big one-click cards with your current streak and undo.
 - **Year heatmap:** overall or per habit. Hover for details, click a day to edit it.
+- **Month:** a grid of habits by day, with done counts, daily totals and a score graph. Press a square to tick it.
+- **Print:** the Month page prints as a black and white A4 sheet for paper tracking.
 - **Stats:** current streak, longest streak and 30-day completion rate.
 - **Manage:** add, edit, reorder and archive habits, with icon, colour and schedule.
 - **History:** a readable timeline of the commits behind your data.

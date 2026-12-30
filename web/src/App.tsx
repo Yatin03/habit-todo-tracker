@@ -1,15 +1,25 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Dashboard, type HabitView, type HistoryEntry, type YearData } from "./api";
+import {
+  api,
+  ApiError,
+  type Dashboard,
+  type HabitView,
+  type HistoryEntry,
+  type MonthData,
+  type YearData,
+} from "./api";
 import { NEXT_THEME, applyTheme, saveTheme, storedTheme, type Theme } from "./theme";
 import { BUTTON_QUIET, ErrorBox, Skeleton } from "./ui";
 import { Today } from "./views/Today";
 import { Year } from "./views/Year";
+import { MonthView } from "./views/Month";
 import { Stats } from "./views/Stats";
 import { Manage } from "./views/Manage";
 import { History } from "./views/History";
 
 const ROUTES = [
   { id: "today", label: "Today" },
+  { id: "month", label: "Month" },
   { id: "year", label: "Year" },
   { id: "stats", label: "Stats" },
   { id: "manage", label: "Manage" },
@@ -34,6 +44,11 @@ export function App() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [yearData, setYearData] = useState<YearData | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [monthRef, setMonthRef] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  });
+  const [monthData, setMonthData] = useState<MonthData | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,6 +88,14 @@ export function App() {
     }
   }, []);
 
+  const loadMonth = useCallback(async (ref: { year: number; month: number }) => {
+    try {
+      setMonthData(await api.month(ref.year, ref.month));
+    } catch (e) {
+      setNotice(message(e));
+    }
+  }, []);
+
   const loadHistory = useCallback(async () => {
     try {
       setHistory(await api.history());
@@ -87,14 +110,16 @@ export function App() {
 
   useEffect(() => {
     if (route === "year") void loadYear(year);
+    if (route === "month") void loadMonth(monthRef);
     if (route === "history") void loadHistory();
-  }, [route, year, loadYear, loadHistory]);
+  }, [route, year, monthRef, loadYear, loadMonth, loadHistory]);
 
   const refresh = useCallback(async () => {
     await loadDash();
     if (route === "year") await loadYear(year);
+    if (route === "month") await loadMonth(monthRef);
     if (route === "history") await loadHistory();
-  }, [route, year, loadDash, loadYear, loadHistory]);
+  }, [route, year, monthRef, loadDash, loadYear, loadMonth, loadHistory]);
 
   // Ticks feel instant: the card updates first, then the server confirms.
   async function tick(habit: HabitView, done: boolean) {
@@ -147,6 +172,24 @@ export function App() {
       ) : (
         <Skeleton label={`Loading ${year}`} />
       );
+  } else if (route === "month") {
+    body =
+      monthData &&
+      monthData.year === monthRef.year &&
+      monthData.month === monthRef.month ? (
+        <MonthView
+          data={monthData}
+          onToggle={(id, day, done) => void setDay(id, day, done)}
+          onMonth={(delta) =>
+            setMonthRef((ref) => {
+              const index = ref.year * 12 + (ref.month - 1) + delta;
+              return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+            })
+          }
+        />
+      ) : (
+        <Skeleton label="Loading the month" />
+      );
   } else if (route === "stats") {
     body = <Stats dashboard={dash} />;
   } else if (route === "manage") {
@@ -163,7 +206,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-stone-200 dark:border-zinc-800">
+      <header className="no-print border-b border-stone-200 dark:border-zinc-800">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <a href="#/today" className="flex items-center gap-2 rounded-lg font-semibold">
             <span aria-hidden="true" className="grid size-7 grid-cols-2 gap-0.5 rounded-md bg-stone-900 p-1 dark:bg-zinc-100">

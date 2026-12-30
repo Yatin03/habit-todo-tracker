@@ -43,3 +43,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing the month sheet: plain black and white, A4 landscape, navigation hidden. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    color: #000 !important;
+    background: #fff !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
+  }
+  .month-done {
+    background: #000 !important;
+    color: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-sheet {
+    border: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .sticky {
+    position: static !important;
+  }
+  svg polyline,
+  svg line {
+    stroke: #000 !important;
+  }
+  svg circle,
+  svg text {
+    fill: #000 !important;
+  }
+}

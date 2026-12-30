@@ -41,6 +41,24 @@ export interface YearData {
   days: YearDay[];
 }
 
+export interface MonthRow {
+  id: string;
+  name: string;
+  icon: string;
+  colour: string;
+  done_count: number;
+  states: HeatState[];
+}
+
+export interface MonthData {
+  year: number;
+  month: number;
+  today: string;
+  days: string[];
+  totals: number[];
+  habits: MonthRow[];
+}
+
 export interface HistoryEntry {
   sha: string;
   when: string;
@@ -89,6 +107,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
   year: (year: number) => request<YearData>("GET", `/api/year/${year}`),
+  month: (year: number, month: number) => request<MonthData>("GET", `/api/month/${year}/${month}`),
   history: () => request<HistoryEntry[]>("GET", "/api/history?limit=300"),
   setDay: (habitId: string, day: string, done: boolean) =>
     request<{ changed: boolean }>("PUT", `/api/habits/${habitId}/days/${day}`, { done }),
