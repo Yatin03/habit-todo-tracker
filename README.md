@@ -5,9 +5,9 @@ folder of YAML files, in a git repo you own. Nothing leaves your machine.
 
 ![Year heatmap](docs/screenshots/year-light.png)
 
-- **Today:** big one-click cards with your current streak and undo.
+- **Today:** one-click habit rows with your current streak and undo, plus daily to-dos. A to-do you did not finish on its day moves to a red Delayed section at the bottom, with the days it is late.
 - **Year heatmap:** overall or per habit. Hover for details, click a day to edit it.
-- **Month:** a grid of habits by day, with done counts, daily totals and a score graph. Press a square to tick it.
+- **Month:** a day-by-day list of habits, with done counts, daily totals and a score graph. Press a habit to tick it.
 - **Print:** the Month page prints as a black and white A4 sheet for paper tracking.
 - **Stats:** current streak, longest streak and 30-day completion rate.
 - **Manage:** add, edit, reorder and archive habits, with icon, colour and schedule.
@@ -120,6 +120,7 @@ with your source changes. CI fails if the committed build is out of date.
 - One tick per habit per day. No counts such as "3 glasses".
 - A tick commits the whole month file, so your own uncommitted edits to that file are committed too.
 - Commits use your git identity. If none is set, ticks fail with the git error.
+- To-dos are one-off. They cannot repeat, be edited or be deleted yet.
 - No import or export, no notifications, no multi-user support, by design.
 
 ## Licence

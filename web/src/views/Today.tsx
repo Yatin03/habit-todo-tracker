@@ -61,7 +61,7 @@ export function Today({ habits, tasks, today, onTick, onAddTask, onTaskDone }: P
             {delayed.map((task) => (
               <li key={task.id} className="flex items-center gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-rose-900 dark:text-rose-100">{task.title}</p>
+                  <p className="font-medium break-words text-rose-900 dark:text-rose-100">{task.title}</p>
                   <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
                     Delayed {task.delay_days} {task.delay_days === 1 ? "day" : "days"} · was due {shortDay(task.due)}
                   </p>
@@ -112,7 +112,7 @@ function HabitRow({ habit, onTick }: { habit: HabitView; onTick: Props["onTick"]
       </div>
       {done ? (
         <span key="done" className="inline-flex items-center gap-2 motion-safe:animate-pop">
-          <span className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white ${colour.fill.replace("fill-", "bg-")}`}>
+          <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-white ${colour.fill.replace("fill-", "bg-")}`}>
             <Check aria-hidden="true" className="size-4" />
             Done today
           </span>
