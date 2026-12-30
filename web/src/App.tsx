@@ -202,9 +202,14 @@ export function App() {
         {notice && (
           <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-100">
             <span>{notice}</span>
-            <button type="button" className={BUTTON_QUIET} onClick={() => setNotice(null)}>
-              Dismiss
-            </button>
+            <span className="flex gap-2">
+              <button type="button" className={BUTTON_QUIET} onClick={() => void refresh()}>
+                Try again
+              </button>
+              <button type="button" className={BUTTON_QUIET} onClick={() => setNotice(null)}>
+                Dismiss
+              </button>
+            </span>
           </div>
         )}
         {body}

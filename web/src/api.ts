@@ -71,7 +71,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, init);
   } catch {
-    throw new ApiError("Can't reach HabitGit. Is the `habitgit` command still running?");
+    throw new ApiError("HabitGit has stopped. Run `habitgit` in a terminal, then press Try again.");
   }
   if (!res.ok) {
     let detail = `Something went wrong (${res.status}).`;
