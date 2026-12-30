@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MonthData } from "../api";
@@ -20,26 +20,28 @@ const data: MonthData = {
 };
 
 describe("MonthView", () => {
-  it("shows one row per habit with a done count and daily totals", () => {
+  it("lists every day with its habits and a done count", () => {
     render(<MonthView data={data} onToggle={vi.fn()} onMonth={vi.fn()} />);
-    const row = screen.getByRole("rowheader", { name: "Reading" }).closest("tr") as HTMLElement;
-    expect(within(row).getByText("1", { exact: true })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Done" })).toBeTruthy();
+    expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(31);
+    expect(screen.getAllByText("1 of 1 done", { selector: "p" }).length).toBeGreaterThan(0);
+    expect(screen.getByText("Today")).toBeTruthy();
   });
 
   it("ticks and unticks from a day square", async () => {
     const onToggle = vi.fn();
     render(<MonthView data={data} onToggle={onToggle} onMonth={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Reading, day 4: not done. Press to tick" }));
-    expect(onToggle).toHaveBeenLastCalledWith("reading", "2026-12-04", true);
-    await userEvent.click(screen.getByRole("button", { name: "Reading, day 3: done. Press to untick" }));
+    const first = document.querySelector('button[data-day="2026-12-01"]') as HTMLElement;
+    await userEvent.click(first);
+    expect(onToggle).toHaveBeenLastCalledWith("reading", "2026-12-01", true);
+    const done = document.querySelector('button[data-day="2026-12-03"]') as HTMLElement;
+    await userEvent.click(done);
     expect(onToggle).toHaveBeenLastCalledWith("reading", "2026-12-03", false);
   });
 
   it("does not offer upcoming days as buttons", () => {
     render(<MonthView data={data} onToggle={vi.fn()} onMonth={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /day 31/ })).toBeNull();
-    expect(screen.getByLabelText("Reading, day 31: upcoming")).toBeTruthy();
+    const upcoming = document.querySelector('button[data-day="2026-12-31"]') as HTMLButtonElement;
+    expect(upcoming.disabled).toBe(true);
   });
 
   it("moves between months", async () => {

@@ -9,6 +9,15 @@ interface Props {
   onMonth: (delta: number) => void;
 }
 
+const STATE_TEXT: Record<HeatState, string> = {
+  done: "Done",
+  missed: "Not done",
+  skipped: "Not scheduled",
+  open: "Not yet",
+  future: "Upcoming",
+  neutral: "Not done",
+};
+
 export function MonthView({ data, onToggle, onMonth }: Props) {
   const label = new Date(data.year, data.month - 1, 1).toLocaleDateString(undefined, {
     month: "long",
@@ -24,7 +33,7 @@ export function MonthView({ data, onToggle, onMonth }: Props) {
             {label}
           </h1>
           <p className="text-sm text-stone-600 dark:text-zinc-400">
-            Press a square to tick or untick. Print this page for a paper copy.
+            Press a habit to mark it done or not done. {total} ticks this month.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -45,46 +54,15 @@ export function MonthView({ data, onToggle, onMonth }: Props) {
           Add a habit in Manage to see it here.
         </div>
       ) : (
-        <article className={`${CARD} print-sheet overflow-x-auto`}>
-          <p className="mb-3 hidden text-sm print:block">
+        <article className={`${CARD} print-sheet`}>
+          <p className="mb-4 hidden text-sm print:block">
             Name: ______________________________ &nbsp;&nbsp; Month: {label}
           </p>
-          <table className="w-full border-collapse text-center text-sm">
-            <caption className="sr-only">Habits for {label}. Done counts are on the right.</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="sticky left-0 z-10 bg-white px-2 py-1 text-left font-semibold dark:bg-zinc-900 print:static">
-                  Habits
-                </th>
-                {data.days.map((day, i) => (
-                  <th key={day} scope="col" className="px-px py-1 text-xs font-medium tabular-nums text-stone-600 dark:text-zinc-400">
-                    {i + 1}
-                  </th>
-                ))}
-                <th scope="col" className="px-2 py-1 font-semibold">
-                  Done
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.habits.map((habit) => (
-                <HabitRow key={habit.id} habit={habit} days={data.days} onToggle={onToggle} />
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-stone-900 dark:border-zinc-100">
-                <th scope="row" className="sticky left-0 z-10 bg-white px-2 py-1 text-left font-semibold dark:bg-zinc-900 print:static">
-                  Done each day
-                </th>
-                {data.totals.map((n, i) => (
-                  <td key={data.days[i]} className="py-1 font-semibold tabular-nums">
-                    {n}
-                  </td>
-                ))}
-                <td className="pl-2 py-1 font-semibold tabular-nums">{total}</td>
-              </tr>
-            </tfoot>
-          </table>
+          <ol className="divide-y divide-stone-200 dark:divide-zinc-800" aria-label={`Days in ${label}`}>
+            {data.days.map((day, i) => (
+              <DayItem key={day} day={day} index={i} data={data} onToggle={onToggle} />
+            ))}
+          </ol>
           <ScoreGraph totals={data.totals} max={data.habits.length} />
         </article>
       )}
@@ -92,99 +70,81 @@ export function MonthView({ data, onToggle, onMonth }: Props) {
   );
 }
 
-function HabitRow({
-  habit,
-  days,
+function DayItem({
+  day,
+  index,
+  data,
   onToggle,
 }: {
-  habit: MonthRow;
-  days: string[];
+  day: string;
+  index: number;
+  data: MonthData;
   onToggle: Props["onToggle"];
 }) {
-  const colour = colourOf(habit.colour);
+  const date = new Date(`${day}T00:00:00`);
+  const isToday = day === data.today;
+  const heading = date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+  const done = data.totals[index];
   return (
-    <tr className="border-t border-stone-200 dark:border-zinc-800">
-      <th scope="row" className="sticky left-0 z-10 max-w-36 truncate bg-white py-1 pr-2 text-left font-medium dark:bg-zinc-900 print:static">
-        <span className="flex items-center gap-2">
-          <HabitIcon name={habit.icon} className="size-4" />
-          {habit.name}
-        </span>
-      </th>
-      {habit.states.map((state, i) => (
-        <td key={days[i]} className="p-px">
-          <DayCell
-            habitName={habit.name}
-            day={days[i]}
-            state={state}
-            fill={colour.fill.replace("fill-", "bg-")}
-            onToggle={onToggle}
-            habitId={habit.id}
-          />
-        </td>
-      ))}
-      <td className="pl-2 py-1 font-semibold tabular-nums">{habit.done_count}</td>
-    </tr>
+    <li aria-current={isToday ? "date" : undefined} className="py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">
+          {heading}
+          {isToday && <span className="ml-2 rounded-full bg-stone-900 px-2 py-0.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">Today</span>}
+        </h2>
+        <p className="text-sm text-stone-600 dark:text-zinc-400">
+          {done} of {data.habits.length} done
+        </p>
+      </div>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        {data.habits.map((habit) => (
+          <li key={habit.id}>
+            <HabitButton habit={habit} index={index} day={day} onToggle={onToggle} />
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }
 
-const CELL = "mx-auto grid h-6 w-6 place-items-center rounded-md text-xs font-semibold";
-
-function DayCell({
-  habitId,
-  habitName,
+function HabitButton({
+  habit,
+  index,
   day,
-  state,
-  fill,
   onToggle,
 }: {
-  habitId: string;
-  habitName: string;
+  habit: MonthRow;
+  index: number;
   day: string;
-  state: HeatState;
-  fill: string;
   onToggle: Props["onToggle"];
 }) {
-  const dayNumber = Number(day.slice(8));
-  const when = `${habitName}, day ${dayNumber}`;
-  if (state === "done") {
-    return (
-      <button
-        type="button"
-        data-day={day}
-        aria-pressed="true"
-        aria-label={`${when}: done. Press to untick`}
-        onClick={() => onToggle(habitId, day, false)}
-        className={`${CELL} month-done ${fill} text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:focus-visible:outline-zinc-100`}
-      >
-        <span aria-hidden="true">✓</span>
-      </button>
-    );
-  }
-  if (state === "future") {
-    return <span aria-label={`${when}: upcoming`} className={`${CELL} bg-stone-50 dark:bg-zinc-900`} />;
-  }
-  if (state === "skipped") {
-    return (
-      <span aria-label={`${when}: not scheduled`} className={`${CELL} text-stone-400`}>
-        <span aria-hidden="true">–</span>
-      </span>
-    );
-  }
-  // Scheduled and not done, or today still open, or a weekly goal day.
-  const open = state === "open";
-  const note = state === "open" ? "not yet today" : state === "neutral" ? "not done (weekly goal)" : "not done";
+  const state = habit.states[index];
+  const colour = colourOf(habit.colour);
+  const done = state === "done";
+  const upcoming = state === "future";
+  const text = STATE_TEXT[state];
   return (
     <button
       type="button"
       data-day={day}
-      aria-pressed="false"
-      aria-label={`${when}: ${note}. Press to tick`}
-      onClick={() => onToggle(habitId, day, true)}
-      className={`${CELL} border ${
-        open ? "border-2 border-dashed border-stone-900 dark:border-zinc-100" : "border-stone-300 dark:border-zinc-600"
-      } hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:hover:bg-zinc-800 dark:focus-visible:outline-zinc-100`}
+      aria-pressed={done}
+      disabled={upcoming}
+      onClick={() => onToggle(habit.id, day, !done)}
+      aria-label={`${habit.name}: ${text}. ${done ? "Press to mark not done" : "Press to mark done"}`}
+      className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 disabled:opacity-50 dark:focus-visible:outline-zinc-100 ${
+        done
+          ? `month-done ${colour.fill.replace("fill-", "bg-")} border-transparent text-white`
+          : "border-stone-300 hover:bg-stone-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+      }`}
     >
-      <span className="sr-only">not done</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <HabitIcon name={habit.icon} className="size-4 shrink-0" />
+        <span className="truncate font-medium">{habit.name}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2 text-sm">
+        {done && <span aria-hidden="true">✓</span>}
+        {text}
+      </span>
     </button>
   );
 }
