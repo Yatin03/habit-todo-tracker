@@ -1,33 +1,99 @@
-export interface Habit {
+export type ScheduleType = "daily" | "weekdays" | "per_week";
+
+export interface Schedule {
+  type: ScheduleType;
+  days?: string[];
+  times?: number;
+}
+
+export interface HabitView {
   id: string;
   name: string;
+  icon: string;
+  colour: string;
+  archived: boolean;
+  schedule: Schedule;
+  scheduled_today: boolean;
+  done_today: boolean;
+  current_streak: number;
+  longest_streak: number;
+  rate_30: number | null;
+  week: { done: number; target: number } | null;
 }
 
-export interface Cell {
+export interface Dashboard {
+  today: string;
+  habits: HabitView[];
+  overall_rate_30: number | null;
+}
+
+export type HeatState = "done" | "missed" | "skipped" | "open" | "future" | "neutral";
+
+export interface YearDay {
   day: string;
-  done: boolean;
-  future: boolean;
+  overall: number | null;
+  habits: Record<string, HeatState>;
 }
 
-const HEADERS = { "Content-Type": "application/json", "X-HabitGit": "1" };
-
-export async function fetchHabits(): Promise<Habit[]> {
-  const res = await fetch("/api/habits");
-  if (!res.ok) throw new Error(`Could not load habits (${res.status})`);
-  return res.json();
+export interface YearData {
+  year: number;
+  today: string;
+  days: YearDay[];
 }
 
-export async function fetchYear(habitId: string, year: number): Promise<Cell[]> {
-  const res = await fetch(`/api/habits/${habitId}/year/${year}`);
-  if (!res.ok) throw new Error(`Could not load ${year} (${res.status})`);
-  return res.json();
+export interface HistoryEntry {
+  sha: string;
+  when: string;
+  subject: string;
+  habit_id: string | null;
+  verb: "done" | "undo" | null;
+  day: string | null;
 }
 
-export async function setDay(habitId: string, day: string, done: boolean): Promise<void> {
-  const res = await fetch(`/api/habits/${habitId}/days/${day}`, {
-    method: "PUT",
-    headers: HEADERS,
-    body: JSON.stringify({ done }),
-  });
-  if (!res.ok) throw new Error(`Could not save (${res.status})`);
+export interface HabitInput {
+  name: string;
+  icon: string;
+  colour: string;
+  schedule: Schedule;
 }
+
+export class ApiError extends Error {}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, headers: {} };
+  if (method !== "GET") {
+    // The custom header makes browsers send a CORS preflight for cross-site pages,
+    // which the server refuses. Same-origin requests pass.
+    init.headers = { "Content-Type": "application/json", "X-HabitGit": "1" };
+    init.body = JSON.stringify(body ?? {});
+  }
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new ApiError("Can't reach HabitGit. Is the `habitgit` command still running?");
+  }
+  if (!res.ok) {
+    let detail = `Something went wrong (${res.status}).`;
+    try {
+      const data = (await res.json()) as { detail?: unknown };
+      if (typeof data.detail === "string") detail = data.detail;
+    } catch {
+      // Keep the generic message when the body is not JSON.
+    }
+    throw new ApiError(detail);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
+  year: (year: number) => request<YearData>("GET", `/api/year/${year}`),
+  history: () => request<HistoryEntry[]>("GET", "/api/history?limit=300"),
+  setDay: (habitId: string, day: string, done: boolean) =>
+    request<{ changed: boolean }>("PUT", `/api/habits/${habitId}/days/${day}`, { done }),
+  createHabit: (input: HabitInput) => request<{ id: string }>("POST", "/api/habits", input),
+  updateHabit: (habitId: string, patch: Partial<HabitInput> & { archived?: boolean }) =>
+    request<{ id: string }>("PATCH", `/api/habits/${habitId}`, patch),
+  reorder: (ids: string[]) => request<{ ok: boolean }>("PUT", "/api/habits/order", { ids }),
+};
