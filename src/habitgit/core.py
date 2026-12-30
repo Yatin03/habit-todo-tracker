@@ -243,3 +243,10 @@ def year_days(year: int) -> list[date]:
         days.append(day)
         day += ONE_DAY
     return days
+
+
+def task_delay(due: date, done_on: date | None, today: date) -> int:
+    """Days a to-do is late. Zero when it is done, due today, or not yet due."""
+    if done_on is not None or due >= today:
+        return 0
+    return (today - due).days

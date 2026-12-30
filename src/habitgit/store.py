@@ -9,11 +9,12 @@ from __future__ import annotations
 import fcntl
 import os
 import re
+import secrets
 import subprocess
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -96,7 +97,10 @@ def _locked(root: Path) -> Iterator[None]:
 
 
 def _parse_habits(root: Path) -> list[HabitDef]:
-    data = yaml.safe_load((root / "habits.yaml").read_text()) or {}
+    path = root / "habits.yaml"
+    if not path.exists():  # no data folder yet: show an empty list, never crash
+        return []
+    data = yaml.safe_load(path.read_text()) or {}
     habits: list[HabitDef] = []
     for item in data.get("habits", []):
         habits.append(
@@ -298,6 +302,8 @@ def done_days(root: Path, habit_id: str, year: int) -> set[date]:
 
 
 def history(root: Path, limit: int = 200) -> list[HistoryEntry]:
+    if not (root / ".git").exists():
+        return []
     raw = _git(root, "log", f"-n{limit}", "--format=%H%x1f%aI%x1f%s")
     entries: list[HistoryEntry] = []
     for line in raw.splitlines():
@@ -314,3 +320,80 @@ def history(root: Path, limit: int = 200) -> list[HistoryEntry]:
             )
         )
     return entries
+
+
+# --- to-dos (not habits): one-off tasks with a due day -----------------------------------
+
+TASKS_FILE = "tasks.yaml"
+
+
+@dataclass(frozen=True)
+class TaskDef:
+    id: str
+    title: str
+    due: date
+    done_on: date | None
+
+
+def load_tasks(root: Path) -> list[TaskDef]:
+    path = root / TASKS_FILE
+    if not path.exists():
+        return []
+    data = yaml.safe_load(path.read_text()) or {}
+    tasks: list[TaskDef] = []
+    for item in data.get("tasks", []):
+        done = item.get("done_on")
+        tasks.append(
+            TaskDef(
+                id=str(item["id"]),
+                title=str(item["title"]),
+                due=date.fromisoformat(str(item["due"])),
+                done_on=date.fromisoformat(str(done)) if done else None,
+            )
+        )
+    return tasks
+
+
+def _commit_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
+    items = [
+        {
+            "id": t.id,
+            "title": t.title,
+            "due": t.due.isoformat(),
+            "done_on": t.done_on.isoformat() if t.done_on else None,
+        }
+        for t in tasks
+    ]
+    (root / TASKS_FILE).write_text(
+        yaml.safe_dump({"tasks": items}, sort_keys=False, allow_unicode=True)
+    )
+    _git(root, "add", "--", TASKS_FILE)
+    _git(root, "commit", "-q", "-m", message, "--only", "--", TASKS_FILE)
+
+
+def add_task(root: Path, title: str, due: date) -> TaskDef:
+    title = " ".join(title.split())
+    if not title:
+        raise StoreError("a to-do needs a title")
+    with _locked(root):
+        tasks = load_tasks(root)
+        task = TaskDef(secrets.token_hex(4), title, due, None)
+        _commit_tasks(root, [*tasks, task], f"task: add {title}")
+    return task
+
+
+def set_task_done(root: Path, task_id: str, done: bool, today: date) -> bool:
+    """Complete or reopen a to-do. Returns False if it was already in that state."""
+    with _locked(root):
+        tasks = load_tasks(root)
+        matches = [i for i, t in enumerate(tasks) if t.id == task_id]
+        if not matches:
+            raise StoreError(f"unknown to-do: {task_id}")
+        i = matches[0]
+        task = tasks[i]
+        if (task.done_on is not None) == done:
+            return False
+        tasks[i] = replace(task, done_on=today if done else None)
+        verb = "done" if done else "reopen"
+        _commit_tasks(root, tasks, f"task: {verb} {task.title}")
+    return True

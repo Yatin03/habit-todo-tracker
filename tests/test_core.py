@@ -251,3 +251,13 @@ def test_year_has_365_or_366_days() -> None:
     assert len(year_days(2026)) == 365
     assert len(year_days(2028)) == 366
     assert date(2028, 2, 29) in year_days(2028)
+
+
+def test_task_delay_counts_days_late_only_when_open_and_past_due() -> None:
+    from habitgit.core import task_delay
+
+    today = date(2026, 12, 30)
+    assert task_delay(date(2026, 12, 27), None, today) == 3  # open, three days late
+    assert task_delay(date(2026, 12, 27), date(2026, 12, 29), today) == 0  # done late
+    assert task_delay(today, None, today) == 0  # due today, not late yet
+    assert task_delay(date(2027, 1, 2), None, today) == 0  # future

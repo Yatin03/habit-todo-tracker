@@ -24,6 +24,7 @@ from habitgit.core import (
     longest_streak,
     overall_level,
     rate_parts_30,
+    task_delay,
     week_done,
     year_days,
 )
@@ -61,6 +62,25 @@ class OrderIn(BaseModel):
 
 class DayBody(BaseModel):
     done: bool
+
+
+class TaskIn(BaseModel):
+    title: str
+    due: str | None = None
+
+
+class TaskDone(BaseModel):
+    done: bool
+
+
+def _task_view(task: store.TaskDef, today: date) -> dict[str, Any]:
+    return {
+        "id": task.id,
+        "title": task.title,
+        "due": task.due.isoformat(),
+        "done": task.done_on is not None,
+        "delay_days": task_delay(task.due, task.done_on, today),
+    }
 
 
 def _run(action: Callable[[], T]) -> T:
@@ -139,6 +159,12 @@ def create_app(
             "today": today.isoformat(),
             "habits": [_habit_view(h, done.get(h.id, set()), today) for h in habits],
             "overall_rate_30": completed / owed if owed else None,
+            "tasks": [
+                _task_view(t, today)
+                for t in store.load_tasks(root)
+                # Shown: due today, completed today, or still open from an earlier day.
+                if t.due == today or t.done_on == today or (t.done_on is None and t.due < today)
+            ],
         }
 
     @app.get("/api/year/{year}")
@@ -230,6 +256,17 @@ def create_app(
             )
         )
         return {"id": habit_id}
+
+    @app.post("/api/tasks", status_code=201)
+    def create_task(body: TaskIn) -> dict[str, str]:
+        due = _run(lambda: date.fromisoformat(body.due) if body.due else today_fn())
+        task = _run(lambda: store.add_task(root, body.title, due))
+        return {"id": task.id}
+
+    @app.put("/api/tasks/{task_id}/done")
+    def task_done(task_id: str, body: TaskDone) -> dict[str, bool]:
+        changed = _run(lambda: store.set_task_done(root, task_id, body.done, today_fn()))
+        return {"changed": changed}
 
     @app.put("/api/habits/order")
     def order_habits(body: OrderIn) -> dict[str, bool]:

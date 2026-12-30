@@ -221,3 +221,41 @@ def test_history_labels_ticks_undos_and_habit_edits(root: Path) -> None:
     assert entries[2].verb == "done"
     assert entries[-1].subject == "habitgit: init"
     assert entries[0].when.tzinfo is not None
+
+
+# --- to-dos ----------------------------------------------------------------------------
+
+
+def test_add_and_complete_a_todo_are_commits_on_tasks_yaml(root: Path) -> None:
+    before = commit_count(root)
+    task = store.add_task(root, "  Call   the bank ", date(2026, 12, 30))
+    assert task.title == "Call the bank"
+    assert _last_msg(root) == "task: add Call the bank"
+    assert _files_in_last_commit(root) == ["tasks.yaml"]
+    assert store.set_task_done(root, task.id, True, date(2026, 12, 30)) is True
+    assert store.set_task_done(root, task.id, True, date(2026, 12, 30)) is False
+    assert commit_count(root) == before + 2
+
+
+def test_reopening_a_todo_clears_its_done_day(root: Path) -> None:
+    task = store.add_task(root, "Pay rent", date(2026, 12, 1))
+    store.set_task_done(root, task.id, True, date(2026, 12, 3))
+    assert store.load_tasks(root)[0].done_on == date(2026, 12, 3)
+    store.set_task_done(root, task.id, False, date(2026, 12, 4))
+    assert store.load_tasks(root)[0].done_on is None
+    assert _last_msg(root) == "task: reopen Pay rent"
+
+
+def test_empty_title_and_unknown_todo_are_refused(root: Path) -> None:
+    with pytest.raises(store.StoreError, match="title"):
+        store.add_task(root, "   ", date(2026, 12, 30))
+    with pytest.raises(store.StoreError, match="unknown"):
+        store.set_task_done(root, "nope", True, date(2026, 12, 30))
+
+
+def test_missing_data_folder_reads_as_empty(tmp_path: Path) -> None:
+    empty = tmp_path / "not-set-up"
+    assert store.load_habits(empty) == []
+    assert store.load_tasks(empty) == []
+    assert store.history(empty) == []
+    assert store.all_done(empty) == {}

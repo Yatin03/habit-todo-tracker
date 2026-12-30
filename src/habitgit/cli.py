@@ -41,6 +41,10 @@ def _change(habit: str, day: str | None, done: bool) -> None:
 
 
 def _serve(root: Path) -> None:
+    # First run: create the private data repo so the dashboard has somewhere to store ticks.
+    if not (root / ".git").exists():
+        store.init_repo(root)
+        typer.echo(f"Created your data folder: {root}")
     with socket.socket() as probe:
         try:
             probe.bind(("127.0.0.1", PORT))
