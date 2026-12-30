@@ -39,6 +39,7 @@ class ScheduleIn(BaseModel):
     type: str
     days: list[str] = []
     times: int = 0
+    ends: str | None = None  # ISO date of the last day, or None for no end
 
 
 class HabitIn(BaseModel):
@@ -67,6 +68,7 @@ class DayBody(BaseModel):
 class TaskIn(BaseModel):
     title: str
     due: str | None = None
+    expires: bool = False
 
 
 class TaskDone(BaseModel):
@@ -79,6 +81,7 @@ def _task_view(task: store.TaskDef, today: date) -> dict[str, Any]:
         "title": task.title,
         "due": task.due.isoformat(),
         "done": task.done_on is not None,
+        "expires": task.expires,
         "delay_days": task_delay(task.due, task.done_on, today),
     }
 
@@ -103,6 +106,7 @@ def _habit_view(habit: HabitDef, done: set[date], today: date) -> dict[str, Any]
         "icon": habit.icon,
         "colour": habit.colour,
         "archived": habit.archived,
+        "ended": bool(schedule.ends and schedule.ends < today),
         "schedule": schedule.to_dict(),
         "scheduled_today": schedule.is_slot(today),
         "done_today": today in done,
@@ -162,8 +166,11 @@ def create_app(
             "tasks": [
                 _task_view(t, today)
                 for t in store.load_tasks(root)
-                # Shown: due today, completed today, or still open from an earlier day.
-                if t.due == today or t.done_on == today or (t.done_on is None and t.due < today)
+                # Shown: due today, completed today, or still open from an earlier day
+                # (unless it expires, then it is dropped rather than delayed).
+                if t.due == today
+                or t.done_on == today
+                or (t.done_on is None and t.due < today and not t.expires)
             ],
         }
 
@@ -195,8 +202,13 @@ def create_app(
             raise HTTPException(400, "month must be between 1 and 12")
         today = today_fn()
         done = store.all_done(root)
-        active = [h for h in store.load_habits(root) if not h.archived]
         days = [date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1)]
+        # Habits that ended before this month are left out; ones ending later show "Ended" days.
+        active = [
+            h
+            for h in store.load_habits(root)
+            if not h.archived and (h.schedule.ends is None or h.schedule.ends >= days[0])
+        ]
         return {
             "year": year,
             "month": month,
@@ -260,7 +272,7 @@ def create_app(
     @app.post("/api/tasks", status_code=201)
     def create_task(body: TaskIn) -> dict[str, str]:
         due = _run(lambda: date.fromisoformat(body.due) if body.due else today_fn())
-        task = _run(lambda: store.add_task(root, body.title, due))
+        task = _run(lambda: store.add_task(root, body.title, due, body.expires))
         return {"id": task.id}
 
     @app.put("/api/tasks/{task_id}/done")

@@ -264,6 +264,11 @@ def set_done(root: Path, habit_id: str, day: date, done: bool, today: date | Non
         habit = habits[_find(habits, habit_id)]
         if habit.archived:
             raise StoreError(f"{habit.name} is archived; restore it to change ticks")
+        ends = habit.schedule.ends
+        if ends and day > ends:
+            raise StoreError(
+                f"{habit.name} ended on {ends.isoformat()}; it can't change after that"
+            )
         key = day.isoformat()
         path = _month_file(root, day)
         data = _read_month(path)
@@ -333,6 +338,7 @@ class TaskDef:
     title: str
     due: date
     done_on: date | None
+    expires: bool = False  # if still open after its due day, it is dropped, not delayed
 
 
 def load_tasks(root: Path) -> list[TaskDef]:
@@ -349,21 +355,24 @@ def load_tasks(root: Path) -> list[TaskDef]:
                 title=str(item["title"]),
                 due=date.fromisoformat(str(item["due"])),
                 done_on=date.fromisoformat(str(done)) if done else None,
+                expires=bool(item.get("expires", False)),
             )
         )
     return tasks
 
 
 def _commit_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
-    items = [
-        {
+    items = []
+    for t in tasks:
+        item: dict[str, Any] = {
             "id": t.id,
             "title": t.title,
             "due": t.due.isoformat(),
             "done_on": t.done_on.isoformat() if t.done_on else None,
         }
-        for t in tasks
-    ]
+        if t.expires:
+            item["expires"] = True
+        items.append(item)
     (root / TASKS_FILE).write_text(
         yaml.safe_dump({"tasks": items}, sort_keys=False, allow_unicode=True)
     )
@@ -371,13 +380,13 @@ def _commit_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
     _git(root, "commit", "-q", "-m", message, "--only", "--", TASKS_FILE)
 
 
-def add_task(root: Path, title: str, due: date) -> TaskDef:
+def add_task(root: Path, title: str, due: date, expires: bool = False) -> TaskDef:
     title = " ".join(title.split())
     if not title:
         raise StoreError("a to-do needs a title")
     with _locked(root):
         tasks = load_tasks(root)
-        task = TaskDef(secrets.token_hex(4), title, due, None)
+        task = TaskDef(secrets.token_hex(4), title, due, None, expires)
         _commit_tasks(root, [*tasks, task], f"task: add {title}")
     return task
 

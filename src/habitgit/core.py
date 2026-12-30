@@ -45,6 +45,7 @@ class HeatState(StrEnum):
     OPEN = "open"  # scheduled today, not done yet
     FUTURE = "future"
     NEUTRAL = "neutral"  # per-week habit, not done (no single day is owed)
+    ENDED = "ended"  # after the habit's end date
 
 
 def local_today(now: datetime | None = None) -> date:
@@ -61,6 +62,7 @@ class Schedule:
     kind: str
     days: frozenset[int] = frozenset()  # 0 = Monday, used by weekdays
     times: int = 0  # used by per_week
+    ends: date | None = None  # last day the habit runs; None means no end
 
     def __post_init__(self) -> None:
         if self.kind not in SCHEDULE_TYPES:
@@ -74,6 +76,8 @@ class Schedule:
 
     def is_slot(self, day: date) -> bool:
         """Does a single day owe a tick? Per-week habits have no daily slots."""
+        if self.ends and day > self.ends:
+            return False
         if self.kind == "daily":
             return True
         if self.kind == "weekdays":
@@ -81,11 +85,14 @@ class Schedule:
         return False
 
     def to_dict(self) -> dict[str, Any]:
+        data: dict[str, Any] = {"type": self.kind}
         if self.kind == "weekdays":
-            return {"type": self.kind, "days": [WEEKDAY_NAMES[d] for d in sorted(self.days)]}
+            data["days"] = [WEEKDAY_NAMES[d] for d in sorted(self.days)]
         if self.kind == "per_week":
-            return {"type": self.kind, "times": self.times}
-        return {"type": self.kind}
+            data["times"] = self.times
+        if self.ends:
+            data["ends"] = self.ends.isoformat()
+        return data
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Schedule:
@@ -97,12 +104,15 @@ class Schedule:
             except ValueError as exc:
                 raise ValueError("unknown weekday name") from exc
             return cls(kind, days=days)
+        ends = date.fromisoformat(str(data["ends"])) if data.get("ends") else None
         if kind == "per_week":
-            return cls(kind, times=int(data.get("times", 0)))
-        return cls(kind)
+            return cls(kind, times=int(data.get("times", 0)), ends=ends)
+        return cls(kind, days=frozenset(), ends=ends)
 
 
 def day_state(schedule: Schedule, done: bool, day: date, today: date) -> HeatState:
+    if schedule.ends and day > schedule.ends:
+        return HeatState.ENDED
     if day > today:
         return HeatState.FUTURE
     if done:
@@ -130,7 +140,8 @@ def current_streak(schedule: Schedule, done: Iterable[date], today: date) -> int
         return 0
     if schedule.kind == "per_week":
         counts = Counter(_monday(d) for d in days)
-        current = _monday(today)
+        # An ended habit's streak is counted up to its last week, not up to today.
+        current = _monday(min(today, schedule.ends) if schedule.ends else today)
         streak = 1 if counts[current] >= schedule.times else 0
         week = current - ONE_WEEK
         while counts[week] >= schedule.times:
@@ -193,6 +204,8 @@ def rate_parts_30(schedule: Schedule, done: Iterable[date], today: date) -> tupl
         current = _monday(today)
         week = _monday(start)
         while week <= current:
+            if schedule.ends and week > schedule.ends:
+                break
             n = counts[week]
             if not (week == current and n < schedule.times):
                 completed += min(n, schedule.times)
