@@ -5,48 +5,14 @@ browser (`uv run playwright install chromium`) is used.
 """
 
 import os
-import socket
-import threading
-import time
-from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
 import pytest
-import uvicorn
 
 from habitgit import store
-from habitgit.core import Schedule
-from habitgit.server import create_app
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-@pytest.fixture
-def running_app(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    root = tmp_path / "habitgit-data"
-    store.init_repo(root)
-    store.add_habit(root, "Reading", "book", "teal", Schedule("daily"))
-    port = _free_port()
-    config = uvicorn.Config(
-        create_app(root, port=port), host="127.0.0.1", port=port, log_level="warning"
-    )
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    for _ in range(100):
-        if server.started:
-            break
-        time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}", root
-    server.should_exit = True
-    thread.join(timeout=5)
 
 
 def test_tick_reload_undo_and_history(running_app: tuple[str, Path]) -> None:
