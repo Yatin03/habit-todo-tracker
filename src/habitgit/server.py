@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import date
 from pathlib import Path
@@ -161,6 +162,36 @@ def create_app(
                 }
             )
         return {"year": year, "today": today.isoformat(), "days": days}
+
+    @app.get("/api/month/{year}/{month}")
+    def month(year: int, month: int) -> dict[str, Any]:
+        if not 1 <= month <= 12:
+            raise HTTPException(400, "month must be between 1 and 12")
+        today = today_fn()
+        done = store.all_done(root)
+        active = [h for h in store.load_habits(root) if not h.archived]
+        days = [date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1)]
+        return {
+            "year": year,
+            "month": month,
+            "today": today.isoformat(),
+            "days": [d.isoformat() for d in days],
+            "totals": [sum(1 for h in active if d in done.get(h.id, set())) for d in days],
+            "habits": [
+                {
+                    "id": h.id,
+                    "name": h.name,
+                    "icon": h.icon,
+                    "colour": h.colour,
+                    "done_count": sum(1 for d in days if d in done.get(h.id, set())),
+                    "states": [
+                        day_state(h.schedule, d in done.get(h.id, set()), d, today).value
+                        for d in days
+                    ],
+                }
+                for h in active
+            ],
+        }
 
     @app.get("/api/history")
     def history(limit: int = 200) -> list[dict[str, Any]]:

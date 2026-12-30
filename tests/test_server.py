@@ -121,3 +121,21 @@ def test_write_without_origin_is_refused(root: Path) -> None:
 def test_dns_rebinding_host_is_refused(root: Path) -> None:
     client = _client(root)
     assert client.get("/api/dashboard", headers={"host": "evil.example:8765"}).status_code == 403
+
+
+def test_month_endpoint_counts_ticks_and_states(root: Path) -> None:
+    store.set_done(root, "reading", date(2026, 12, 3), True, today=TODAY)
+    store.set_done(root, "reading", date(2026, 12, 5), True, today=TODAY)
+    body = _client(root).get("/api/month/2026/12", headers=HOST).json()
+    assert len(body["days"]) == 31
+    habit = body["habits"][0]
+    assert habit["done_count"] == 2
+    assert habit["states"][2] == "done"  # 3 Dec
+    assert habit["states"][3] == "missed"  # 4 Dec
+    assert habit["states"][29] == "open"  # 30 Dec, today
+    assert habit["states"][30] == "future"  # 31 Dec
+    assert body["totals"][4] == 1  # 5 Dec: one habit done
+
+
+def test_month_endpoint_rejects_bad_month(root: Path) -> None:
+    assert _client(root).get("/api/month/2026/13", headers=HOST).status_code == 400
