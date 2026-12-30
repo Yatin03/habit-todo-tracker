@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --all-groups
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+      - name: Browser for the end-to-end test
+        run: uv run playwright install --with-deps chromium
+      - name: Tests
+        run: uv run pytest
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run
+      - name: Built assets match the source
+        run: test -z " D src/habitgit/static/assets/index-CjnoU7lC.js
+ D src/habitgit/static/assets/index-OMhArM8v.css
+ M src/habitgit/static/index.html
+?? src/habitgit/static/assets/index-B7wv4hj0.js
+?? src/habitgit/static/assets/index-D5pQt9se.css
+?? src/habitgit/static/assets/inter-cyrillic-ext-wght-normal-BG0jYTdU.woff2
+?? src/habitgit/static/assets/inter-cyrillic-wght-normal-D0yUc97B.woff2
+?? src/habitgit/static/assets/inter-extra-wght-normal-DV7v7bcN.woff2
+?? src/habitgit/static/assets/inter-greek-ext-wght-normal-C3crNfvN.woff2
+?? src/habitgit/static/assets/inter-greek-wght-normal-BtSaepdR.woff2
+?? src/habitgit/static/assets/inter-latin-ext-wght-normal-DZcvxkTI.woff2
+?? src/habitgit/static/assets/inter-latin-wght-normal-CYcOjjCb.woff2
+?? src/habitgit/static/assets/inter-vietnamese-wght-normal-BnELliOh.woff2"
