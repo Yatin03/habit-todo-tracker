@@ -6,6 +6,7 @@ import {
   type HabitView,
   type HistoryEntry,
   type MonthData,
+  type TaskView,
   type YearData,
 } from "./api";
 import { NEXT_THEME, applyTheme, saveTheme, storedTheme, type Theme } from "./theme";
@@ -137,6 +138,24 @@ export function App() {
     }
   }
 
+  async function addTask(title: string, due: string) {
+    try {
+      await api.createTask(title, due);
+      await refresh();
+    } catch (e) {
+      setNotice(message(e));
+    }
+  }
+
+  async function setTaskDone(task: TaskView, done: boolean) {
+    try {
+      await api.setTaskDone(task.id, done);
+      await refresh();
+    } catch (e) {
+      setNotice(message(e));
+    }
+  }
+
   async function setDay(habitId: string, day: string, done: boolean) {
     try {
       await api.setDay(habitId, day, done);
@@ -159,7 +178,18 @@ export function App() {
     body = <Skeleton label="Loading your habits" />;
   } else if (route === "today") {
     const today = dash.habits.filter((h) => !h.archived);
-    body = <Today habits={today} today={dash.today} onTick={(h, d) => void tick(h, d)} />;
+    body = (
+      <div className="mx-auto max-w-3xl">
+      <Today
+        habits={today}
+        tasks={dash.tasks}
+        today={dash.today}
+        onTick={(h, d) => void tick(h, d)}
+        onAddTask={addTask}
+        onTaskDone={(t, d) => void setTaskDone(t, d)}
+      />
+      </div>
+    );
   } else if (route === "year") {
     body =
       yearData && yearData.year === year ? (
@@ -206,7 +236,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh">
-      <header className="no-print border-b border-stone-200 dark:border-zinc-800">
+      <header className="no-print sticky top-0 z-20 border-b border-stone-200 bg-stone-50/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <a href="#/today" className="flex items-center gap-2 rounded-lg font-semibold">
             <span aria-hidden="true" className="grid size-7 grid-cols-2 gap-0.5 rounded-md bg-stone-900 p-1 dark:bg-zinc-100">
@@ -224,7 +254,7 @@ export function App() {
                   <a
                     href={`#/${r.id}`}
                     aria-current={route === r.id ? "page" : undefined}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:focus-visible:outline-zinc-100 ${
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:focus-visible:outline-zinc-100 ${
                       route === r.id
                         ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                         : "text-stone-700 hover:bg-stone-200 dark:text-zinc-300 dark:hover:bg-zinc-800"

@@ -14,7 +14,8 @@ export const INPUT =
   "focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:border-zinc-700 dark:bg-zinc-900 " +
   "dark:text-zinc-100 dark:focus-visible:outline-zinc-100";
 
-export const CARD = "rounded-2xl border border-stone-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900";
+export const CARD =
+  "overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
 
 export function Skeleton({ label }: { label: string }) {
   return (

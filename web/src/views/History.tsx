@@ -73,6 +73,11 @@ function describe(entry: HistoryEntry, names: Map<string, string>): string {
     return verbs[match[1]];
   }
   if (subject === "habits: reorder") return "Reordered habits";
+  const todo = /^task: (add|done|reopen) (.+)$/.exec(subject);
+  if (todo) {
+    const words = { add: "To-do added", done: "To-do done", reopen: "To-do reopened" } as const;
+    return `${words[todo[1] as keyof typeof words]}: ${todo[2]}`;
+  }
   return subject;
 }
 

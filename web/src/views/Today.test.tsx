@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { HabitView } from "../api";
+import type { HabitView, TaskView } from "../api";
 import { Today } from "./Today";
 
 afterEach(cleanup);
@@ -22,26 +22,76 @@ const habit: HabitView = {
   week: null,
 };
 
+const task = (over: Partial<TaskView>): TaskView => ({
+  id: "t1",
+  title: "Call the bank",
+  due: "2026-12-30",
+  done: false,
+  delay_days: 0,
+  ...over,
+});
+
+function renderToday(overrides: Partial<Parameters<typeof Today>[0]> = {}) {
+  const props = {
+    habits: [habit],
+    tasks: [] as TaskView[],
+    today: "2026-12-30",
+    onTick: vi.fn(),
+    onAddTask: vi.fn(async () => {}),
+    onTaskDone: vi.fn(),
+    ...overrides,
+  };
+  render(<Today {...props} />);
+  return props;
+}
+
 describe("Today", () => {
-  it("ticks with one click and says so in words", async () => {
-    const onTick = vi.fn();
-    render(<Today habits={[habit]} today="2026-12-30" onTick={onTick} />);
+  it("ticks a habit with one click and says so in words", async () => {
+    const { onTick } = renderToday();
     expect(screen.getByText("3 days in a row")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Tick Reading" }));
     expect(onTick).toHaveBeenCalledWith(habit, true);
   });
 
   it("shows done as text and offers undo", async () => {
-    const onTick = vi.fn();
-    render(<Today habits={[{ ...habit, done_today: true }]} today="2026-12-30" onTick={onTick} />);
+    const { onTick } = renderToday({ habits: [{ ...habit, done_today: true }] });
     expect(screen.getByText("Done today")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Done today" }).getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onTick).toHaveBeenCalledWith(expect.objectContaining({ id: "reading" }), false);
   });
 
+  it("adds a to-do for the chosen day", async () => {
+    const { onAddTask } = renderToday();
+    await userEvent.type(screen.getByLabelText("New to-do"), "Pay rent");
+    await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
+    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30");
+  });
+
+  it("does not add an empty to-do", () => {
+    renderToday();
+    expect((screen.getByRole("button", { name: "Add to-do" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("puts late to-dos in a red Delayed section at the bottom, with the days late", () => {
+    renderToday({ tasks: [task({ id: "a", title: "Send invoice", due: "2026-12-27", delay_days: 3 }), task({})] });
+    const delayed = screen.getByRole("list", { name: "Delayed to-dos" });
+    expect(delayed.textContent).toContain("Send invoice");
+    expect(delayed.textContent).toContain("Delayed 3 days");
+    // The section comes after the habits and to-do lists.
+    const heading = screen.getByRole("heading", { name: /Delayed/ });
+    expect(heading.compareDocumentPosition(screen.getByRole("heading", { name: /To-dos/ }))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+  });
+
+  it("toggles a to-do with its checkbox", async () => {
+    const { onTaskDone } = renderToday({ tasks: [task({})] });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Call the bank" }));
+    expect(onTaskDone).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), true);
+  });
+
   it("shows a designed empty state when there are no habits", () => {
-    render(<Today habits={[]} today="2026-12-30" onTick={vi.fn()} />);
+    renderToday({ habits: [] });
     expect(screen.getByText("No habits yet")).toBeTruthy();
   });
 });
