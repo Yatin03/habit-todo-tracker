@@ -16,7 +16,14 @@ dependencies = [
 habitgit = "habitgit.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "mypy>=1.10", "types-pyyaml>=6.0"]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "types-pyyaml>=6.0",
+    "playwright>=1.66.1",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -39,3 +46,4 @@ files = ["src/habitgit"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["e2e: end-to-end browser test"]
