@@ -13,6 +13,7 @@ const STATE_TEXT: Record<HeatState, string> = {
   open: "not yet today",
   future: "upcoming",
   neutral: "not done (weekly goal)",
+  ended: "ended",
 };
 
 const SHAPE: Record<HeatState, Shape> = {
@@ -22,6 +23,7 @@ const SHAPE: Record<HeatState, Shape> = {
   open: "dashed",
   future: "faint",
   neutral: "outline",
+  ended: "faint",
 };
 
 interface Props {
@@ -159,7 +161,7 @@ function habitCell(day: YearDay, habit: HabitView): HeatCell {
     shape: SHAPE[state],
     fill: colourOf(habit.colour).fill,
     title: `${shortDay(day.day)} · ${habit.name}: ${STATE_TEXT[state]}`,
-    disabled: state === "future",
+    disabled: state === "future" || state === "ended",
   };
 }
 

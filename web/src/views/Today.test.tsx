@@ -13,6 +13,7 @@ const habit: HabitView = {
   icon: "book",
   colour: "teal",
   archived: false,
+  ended: false,
   schedule: { type: "daily" },
   scheduled_today: true,
   done_today: false,
@@ -27,6 +28,7 @@ const task = (over: Partial<TaskView>): TaskView => ({
   title: "Call the bank",
   due: "2026-12-30",
   done: false,
+  expires: false,
   delay_days: 0,
   ...over,
 });
@@ -64,7 +66,15 @@ describe("Today", () => {
     const { onAddTask } = renderToday();
     await userEvent.type(screen.getByLabelText("New to-do"), "Pay rent");
     await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
-    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30");
+    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30", false);
+  });
+
+  it("can add a to-do that expires at the end of its day", async () => {
+    const { onAddTask } = renderToday();
+    await userEvent.type(screen.getByLabelText("New to-do"), "Renew parking");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Expires at end of day" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
+    expect(onAddTask).toHaveBeenCalledWith("Renew parking", "2026-12-30", true);
   });
 
   it("does not add an empty to-do", () => {

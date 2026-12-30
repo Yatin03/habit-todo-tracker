@@ -4,6 +4,7 @@ export interface Schedule {
   type: ScheduleType;
   days?: string[];
   times?: number;
+  ends?: string | null;
 }
 
 export interface HabitView {
@@ -12,6 +13,7 @@ export interface HabitView {
   icon: string;
   colour: string;
   archived: boolean;
+  ended: boolean;
   schedule: Schedule;
   scheduled_today: boolean;
   done_today: boolean;
@@ -26,6 +28,7 @@ export interface TaskView {
   title: string;
   due: string;
   done: boolean;
+  expires: boolean;
   delay_days: number;
 }
 
@@ -36,7 +39,7 @@ export interface Dashboard {
   tasks: TaskView[];
 }
 
-export type HeatState = "done" | "missed" | "skipped" | "open" | "future" | "neutral";
+export type HeatState = "done" | "missed" | "skipped" | "open" | "future" | "neutral" | "ended";
 
 export interface YearDay {
   day: string;
@@ -123,8 +126,8 @@ export const api = {
   createHabit: (input: HabitInput) => request<{ id: string }>("POST", "/api/habits", input),
   updateHabit: (habitId: string, patch: Partial<HabitInput> & { archived?: boolean }) =>
     request<{ id: string }>("PATCH", `/api/habits/${habitId}`, patch),
-  createTask: (title: string, due: string) =>
-    request<{ id: string }>("POST", "/api/tasks", { title, due }),
+  createTask: (title: string, due: string, expires: boolean) =>
+    request<{ id: string }>("POST", "/api/tasks", { title, due, expires }),
   setTaskDone: (taskId: string, done: boolean) =>
     request<{ changed: boolean }>("PUT", `/api/tasks/${taskId}/done`, { done }),
   reorder: (ids: string[]) => request<{ ok: boolean }>("PUT", "/api/habits/order", { ids }),

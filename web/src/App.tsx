@@ -138,9 +138,9 @@ export function App() {
     }
   }
 
-  async function addTask(title: string, due: string) {
+  async function addTask(title: string, due: string, expires: boolean) {
     try {
-      await api.createTask(title, due);
+      await api.createTask(title, due, expires);
       await refresh();
     } catch (e) {
       setNotice(message(e));
@@ -177,7 +177,7 @@ export function App() {
   } else if (!dash) {
     body = <Skeleton label="Loading your habits" />;
   } else if (route === "today") {
-    const today = dash.habits.filter((h) => !h.archived);
+    const today = dash.habits.filter((h) => !h.archived && !h.ended);
     body = (
       <div className="mx-auto max-w-3xl">
       <Today

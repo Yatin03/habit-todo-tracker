@@ -2,9 +2,11 @@ import { type FormEvent, useState } from "react";
 import type { HabitInput, HabitView, ScheduleType } from "../api";
 import { api, ApiError } from "../api";
 import { COLOUR_CLASSES, COLOUR_KEYS, colourOf } from "../colours";
-import { scheduleLabel, WEEKDAY_KEYS, WEEKDAY_LABELS } from "../format";
+import { dateKey, scheduleLabel, shortDay, WEEKDAY_KEYS, WEEKDAY_LABELS } from "../format";
 import { HabitIcon, ICONS } from "../icons";
 import { BUTTON_PRIMARY, BUTTON_QUIET, CARD, INPUT } from "../ui";
+
+type EndMode = "never" | "today" | "date";
 
 interface Props {
   habits: HabitView[];
@@ -85,6 +87,7 @@ export function Manage({ habits, onChanged, onError }: Props) {
                 <p className="text-sm text-stone-600 dark:text-zinc-400">
                   {scheduleLabel(habit.schedule)} · {ICONS[habit.icon]?.label ?? "Habit"} ·{" "}
                   {COLOUR_CLASSES[habit.colour]?.label ?? habit.colour}
+                  {habit.schedule.ends && ` · ${habit.ended ? "Ended" : "Ends"} ${shortDay(habit.schedule.ends)}`}
                 </p>
               </div>
               <button type="button" className={BUTTON_QUIET} disabled={i === 0} onClick={() => move(habit, -1)} aria-label={`Move ${habit.name} up`}>
@@ -149,6 +152,11 @@ function HabitForm({
   const [type, setType] = useState<ScheduleType>(initialType);
   const [days, setDays] = useState<string[]>(habit?.schedule.days ?? ["mon", "tue", "wed", "thu", "fri"]);
   const [times, setTimes] = useState<number>(habit?.schedule.times ?? 3);
+  const [endMode, setEndMode] = useState<EndMode>(() => {
+    if (!habit?.schedule.ends) return "never";
+    return habit.schedule.ends === dateKey(new Date()) ? "today" : "date";
+  });
+  const [endDate, setEndDate] = useState<string>(habit?.schedule.ends ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -159,6 +167,7 @@ function HabitForm({
     if (type === "per_week" && (!Number.isInteger(times) || times < 1 || times > 7)) {
       found.times = "Choose between 1 and 7 times a week.";
     }
+    if (endMode === "date" && !endDate) found.ends = "Pick the last day.";
     return found;
   }
 
@@ -167,8 +176,9 @@ function HabitForm({
     const found = validate();
     setErrors(found);
     if (Object.keys(found).length) return;
-    const schedule =
-      type === "weekdays" ? { type, days } : type === "per_week" ? { type, times } : { type };
+    const base = type === "weekdays" ? { type, days } : type === "per_week" ? { type, times } : { type };
+    const ends = endMode === "never" ? null : endMode === "today" ? dateKey(new Date()) : endDate;
+    const schedule = { ...base, ends };
     const input: HabitInput = { name: name.trim(), icon, colour, schedule };
     setSaving(true);
     try {
@@ -295,6 +305,40 @@ function HabitForm({
               aria-invalid={Boolean(errors.times)}
             />
             {errors.times && <p className="mt-1 text-sm text-rose-700 dark:text-rose-400">{errors.times}</p>}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Ends</legend>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["never", "Never"],
+              ["today", "Today only"],
+              ["date", "On a date"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex cursor-pointer items-center gap-2 rounded-full border border-stone-300 px-3 py-1.5 text-sm has-[:checked]:border-stone-900 has-[:checked]:font-medium has-[:focus-visible]:outline-2 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100">
+              <input type="radio" name="ends" value={key} checked={endMode === key} onChange={() => setEndMode(key)} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </div>
+        {endMode === "date" && (
+          <div className="mt-3">
+            <label htmlFor="habit-ends" className="mb-1 block text-sm">
+              Last day
+            </label>
+            <input
+              id="habit-ends"
+              type="date"
+              className={`${INPUT} max-w-48`}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-invalid={Boolean(errors.ends)}
+            />
+            {errors.ends && <p className="mt-1 text-sm text-rose-700 dark:text-rose-400">{errors.ends}</p>}
           </div>
         )}
       </fieldset>

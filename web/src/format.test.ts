@@ -8,6 +8,7 @@ const base: HabitView = {
   icon: "book",
   colour: "teal",
   archived: false,
+  ended: false,
   schedule: { type: "daily" },
   scheduled_today: true,
   done_today: false,

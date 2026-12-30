@@ -11,7 +11,7 @@ interface Props {
   tasks: TaskView[];
   today: string;
   onTick: (habit: HabitView, done: boolean) => void;
-  onAddTask: (title: string, due: string) => Promise<void>;
+  onAddTask: (title: string, due: string, expires: boolean) => Promise<void>;
   onTaskDone: (task: TaskView, done: boolean) => void;
 }
 
@@ -153,6 +153,11 @@ function TaskRow({ task, onDone }: { task: TaskView; onDone: Props["onTaskDone"]
       <p className={`min-w-0 flex-1 truncate ${task.done ? "text-stone-500 line-through dark:text-zinc-500" : "font-medium"}`}>
         {task.title}
       </p>
+      {task.expires && !task.done && (
+        <span className="shrink-0 rounded-full border border-stone-300 px-2 py-0.5 text-xs text-stone-600 dark:border-zinc-700 dark:text-zinc-400">
+          Today only
+        </span>
+      )}
       <span className="text-sm text-stone-600 dark:text-zinc-400">{task.done ? "Done" : "Open"}</span>
     </li>
   );
@@ -161,6 +166,7 @@ function TaskRow({ task, onDone }: { task: TaskView; onDone: Props["onTaskDone"]
 function AddTaskForm({ today, onAdd }: { today: string; onAdd: Props["onAddTask"] }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState(today);
+  const [expires, setExpires] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -168,8 +174,9 @@ function AddTaskForm({ today, onAdd }: { today: string; onAdd: Props["onAddTask"
     if (!title.trim()) return;
     setBusy(true);
     try {
-      await onAdd(title, due);
+      await onAdd(title, due, expires);
       setTitle("");
+      setExpires(false);
     } finally {
       setBusy(false);
     }
@@ -195,6 +202,15 @@ function AddTaskForm({ today, onAdd }: { today: string; onAdd: Props["onAddTask"
         </label>
         <input id="todo-due" type="date" className={INPUT} value={due} onChange={(e) => setDue(e.target.value)} />
       </div>
+      <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={expires}
+          onChange={(e) => setExpires(e.target.checked)}
+          className="size-4 accent-stone-900 dark:accent-zinc-100"
+        />
+        Expires at end of day
+      </label>
       <button
         type="submit"
         disabled={!title.trim() || busy || !due}

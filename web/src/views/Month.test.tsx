@@ -38,6 +38,17 @@ describe("MonthView", () => {
     expect(onToggle).toHaveBeenLastCalledWith("reading", "2026-12-03", false);
   });
 
+  it("fills one score square per recorded day, in the row for that day's count", () => {
+    const { container } = render(<MonthView data={data} onToggle={vi.fn()} onMonth={vi.fn()} />);
+    // Days 1 to 30 are recorded (30 is today); the 31st is upcoming, so it has no square.
+    expect(container.querySelectorAll(".score-fill").length).toBe(30);
+    const row = Array.from(container.querySelectorAll("tbody tr")).find(
+      (tr) => tr.querySelector("th")?.textContent === "1",
+    );
+    // Day 3 had one habit done, so its square sits in the row labelled 1.
+    expect(row?.querySelectorAll("td")[2].querySelector(".score-fill")).not.toBeNull();
+  });
+
   it("does not offer upcoming days as buttons", () => {
     render(<MonthView data={data} onToggle={vi.fn()} onMonth={vi.fn()} />);
     const upcoming = document.querySelector('button[data-day="2026-12-31"]') as HTMLButtonElement;
