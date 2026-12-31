@@ -185,7 +185,7 @@ function TaskRow({ task, onDone }: { task: TaskView; onDone: Props["onTaskDone"]
 function AddTaskForm({ today, onAdd }: { today: string; onAdd: Props["onAddTask"] }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState(today);
-  const [expires, setExpires] = useState(false);
+  const [expires, setExpires] = useState(true);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -195,7 +195,7 @@ function AddTaskForm({ today, onAdd }: { today: string; onAdd: Props["onAddTask"
     try {
       await onAdd(title, due, expires);
       setTitle("");
-      setExpires(false);
+      setExpires(true);
     } finally {
       setBusy(false);
     }

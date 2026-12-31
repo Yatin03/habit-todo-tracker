@@ -67,15 +67,23 @@ describe("Today", () => {
     const { onAddTask } = renderToday();
     await userEvent.type(screen.getByLabelText("New to-do"), "Pay rent");
     await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
-    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30", false);
+    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30", true);
   });
 
-  it("can add a to-do that expires at the end of its day", async () => {
+  it("to-dos expire at the end of their day by default", async () => {
     const { onAddTask } = renderToday();
+    expect((screen.getByRole("checkbox", { name: "Expires at end of day" }) as HTMLInputElement).checked).toBe(true);
     await userEvent.type(screen.getByLabelText("New to-do"), "Renew parking");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Expires at end of day" }));
     await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
     expect(onAddTask).toHaveBeenCalledWith("Renew parking", "2026-12-30", true);
+  });
+
+  it("can turn expiry off for a to-do", async () => {
+    const { onAddTask } = renderToday();
+    await userEvent.type(screen.getByLabelText("New to-do"), "Pay rent");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Expires at end of day" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to-do" }));
+    expect(onAddTask).toHaveBeenCalledWith("Pay rent", "2026-12-30", false);
   });
 
   it("does not add an empty to-do", () => {

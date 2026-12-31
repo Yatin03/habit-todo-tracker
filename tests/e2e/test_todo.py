@@ -24,6 +24,8 @@ def test_overdue_todo_shows_delayed_then_completes(running_app: tuple[str, Path]
         page.goto(f"{base}/#/today")
         page.get_by_label("New to-do").fill("Send the invoice")
         page.get_by_label("Due").fill(yesterday)
+        # Expiry is on by default; untick it so the to-do is delayed rather than dropped.
+        page.get_by_role("checkbox", name="Expires at end of day").uncheck()
         with page.expect_response(
             lambda r: r.request.method == "POST" and "/api/tasks" in r.url
         ) as created:
