@@ -51,7 +51,8 @@ def test_add_reorder_edit_archive_restore(running_app: tuple[str, Path]) -> None
         assert [h.id for h in store.load_habits(root)][0] == "gym"
 
         # Edit a past day from the Year view: mark Gym done yesterday.
-        page.goto(f"{base}/#/year")
+        page.goto(f"{base}/#/stats")
+        page.get_by_role("tab", name="Year").click()
         page.locator(f'g[data-day="{yesterday}"]').click()
         row = page.locator("li", has_text="Gym").filter(has_text="not done")
         with page.expect_response(lambda r: r.request.method == "PUT" and "/days/" in r.url):

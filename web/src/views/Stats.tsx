@@ -1,14 +1,7 @@
-import { useEffect, useState } from "react";
-import {
-  api,
-  ApiError,
-  type Dashboard,
-  type HabitView,
-  type MonthData,
-  type YearData,
-} from "../api";
+import { type KeyboardEvent, useEffect, useState } from "react";
+import { api, ApiError, type Dashboard, type HabitView, type MonthData, type YearData } from "../api";
 import { colourOf } from "../colours";
-import { percent, scheduleLabel } from "../format";
+import { dateKey, fromKey, longDay, percent, scheduleLabel } from "../format";
 import { HabitIcon } from "../icons";
 import { ScorePanel } from "../ScoreSheet";
 import { BUTTON_QUIET, CARD, ErrorBox, INPUT, Skeleton } from "../ui";
@@ -29,6 +22,14 @@ const MONTH_NAMES = [
   "December",
 ];
 
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "year", label: "Year" },
+  { id: "month", label: "Month" },
+  { id: "day", label: "Day" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
 interface Props {
   dashboard: Dashboard;
   onSetDay: (habitId: string, day: string, done: boolean) => void;
@@ -39,17 +40,18 @@ function messageOf(error: unknown): string {
 }
 
 export function Stats({ dashboard, onSetDay }: Props) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1); // 0 means the whole year
-  const [day, setDay] = useState<string | null>(null);
+  const today = dashboard.today;
+  const [tab, setTab] = useState<Tab>("overview");
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [month, setMonth] = useState(Number(today.slice(5, 7)));
+  const [day, setDay] = useState(today);
   const [yearData, setYearData] = useState<YearData | null>(null);
   const [monthData, setMonthData] = useState<MonthData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const active = dashboard.habits.filter((h) => !h.archived);
   const archived = dashboard.habits.filter((h) => h.archived);
 
-  // Reload the filtered data whenever the dashboard changes, so a tick shows up here too.
+  // Reload whenever the dashboard changes, so a tick shows up on every tab.
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -66,10 +68,7 @@ export function Stats({ dashboard, onSetDay }: Props) {
   }, [year, dashboard]);
 
   useEffect(() => {
-    if (month === 0) {
-      setMonthData(null);
-      return;
-    }
+    if (tab !== "month") return;
     let live = true;
     void (async () => {
       try {
@@ -82,25 +81,43 @@ export function Stats({ dashboard, onSetDay }: Props) {
     return () => {
       live = false;
     };
-  }, [year, month, dashboard]);
+  }, [tab, year, month, dashboard]);
 
-  function moveTo(nextYear: number, nextMonth: number) {
-    setYear(nextYear);
-    setMonth(nextMonth);
-    setDay(null);
+  // Changing the year keeps the chosen day in step, so the Day tab always has its data.
+  function goYear(next: number) {
+    setYear(next);
+    setDay((prev) => {
+      const old = fromKey(prev);
+      const key = dateKey(new Date(next, old.getMonth(), old.getDate()));
+      return key > today ? today : key;
+    });
   }
 
-  function pickDay(value: string) {
-    if (!value) {
-      setDay(null);
-      return;
-    }
-    setDay(value);
-    setYear(Number(value.slice(0, 4)));
-    setMonth(Number(value.slice(5, 7)));
+  function pickDay(key: string) {
+    if (!key || key > today) return;
+    setDay(key);
+    setYear(Number(key.slice(0, 4)));
+    setMonth(Number(key.slice(5, 7)));
   }
 
-  const selectedDay = day && yearData?.year === year ? yearData.days.find((d) => d.day === day) : undefined;
+  function shiftDay(delta: number) {
+    const next = fromKey(day);
+    next.setDate(next.getDate() + delta);
+    pickDay(dateKey(next));
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+    const step = keys[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const next = TABS[(index + step + TABS.length) % TABS.length];
+    setTab(next.id);
+    document.getElementById(`stats-tab-${next.id}`)?.focus();
+  }
+
+  const selectedDay = yearData?.year === year ? yearData.days.find((d) => d.day === day) : undefined;
+  const now = Number(today.slice(0, 4));
 
   return (
     <section aria-labelledby="stats-heading" className="space-y-6">
@@ -113,126 +130,168 @@ export function Stats({ dashboard, onSetDay }: Props) {
         </p>
       </div>
 
-      <div className={CARD}>
-        <p className="text-sm text-stone-600 dark:text-zinc-400">Overall, last 30 days</p>
-        <p className="mt-1 text-4xl font-semibold tabular-nums">{percent(dashboard.overall_rate_30)}</p>
-      </div>
-
-      {active.length === 0 ? (
-        <p className="text-stone-600 dark:text-zinc-400">Add a habit in Manage to see its stats here.</p>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {active.map((h) => (
-            <li key={h.id}>
-              <StatCard habit={h} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {archived.length > 0 && (
-        <details className={CARD}>
-          <summary className="cursor-pointer font-medium">Archived ({archived.length})</summary>
-          <ul className="mt-4 space-y-3">
-            {archived.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{h.name}</span>
-                <span className="text-stone-600 dark:text-zinc-400">
-                  Longest streak {h.longest_streak} · {percent(h.rate_30)} in the last 30 days
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <div role="group" aria-label="Filter by year, month and day" className="flex flex-wrap items-end gap-4">
-        <div>
-          <p className="mb-1 text-sm font-medium">Year</p>
-          <div className="flex items-center gap-2">
-            <button type="button" className={BUTTON_QUIET} onClick={() => moveTo(year - 1, month)}>
-              ← {year - 1}
+      <nav aria-label="Stats views">
+        <div role="tablist" aria-label="Stats views" className="flex flex-wrap gap-1 border-b border-stone-200 dark:border-zinc-800">
+          {TABS.map((t, i) => (
+            <button
+              key={t.id}
+              id={`stats-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls="stats-panel"
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+              className={`-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 dark:focus-visible:outline-zinc-100 ${
+                tab === t.id
+                  ? "border-stone-900 text-stone-900 dark:border-zinc-100 dark:text-zinc-100"
+                  : "border-transparent text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              }`}
+            >
+              {t.label}
             </button>
-            <span className="min-w-12 text-center font-semibold tabular-nums">{year}</span>
-            {year < now.getFullYear() && (
-              <button type="button" className={BUTTON_QUIET} onClick={() => moveTo(year + 1, month)}>
-                {year + 1} →
-              </button>
+          ))}
+        </div>
+      </nav>
+
+      <div id="stats-panel" role="tabpanel" aria-labelledby={`stats-tab-${tab}`} className="space-y-6">
+        {error && <ErrorBox message={error} />}
+
+        {tab === "overview" && (
+          <>
+            <div className={CARD}>
+              <p className="text-sm text-stone-600 dark:text-zinc-400">Overall, last 30 days</p>
+              <p className="mt-1 text-4xl font-semibold tabular-nums">{percent(dashboard.overall_rate_30)}</p>
+            </div>
+
+            {active.length === 0 ? (
+              <p className="text-stone-600 dark:text-zinc-400">Add a habit in Manage to see its stats here.</p>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {active.map((h) => (
+                  <li key={h.id}>
+                    <StatCard habit={h} />
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </div>
-        <div>
-          <label htmlFor="stats-month" className="mb-1 block text-sm font-medium">
-            Month
-          </label>
-          <select
-            id="stats-month"
-            className={INPUT}
-            value={month}
-            onChange={(e) => moveTo(year, Number(e.target.value))}
-          >
-            <option value={0}>Whole year</option>
-            {MONTH_NAMES.map((name, i) => (
-              <option key={name} value={i + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="stats-day" className="mb-1 block text-sm font-medium">
-            Day
-          </label>
-          <div className="flex items-center gap-2">
-            <input
-              id="stats-day"
-              type="date"
-              className={INPUT}
-              value={day ?? ""}
-              onChange={(e) => pickDay(e.target.value)}
+
+            {archived.length > 0 && (
+              <details className={CARD}>
+                <summary className="cursor-pointer font-medium">Archived ({archived.length})</summary>
+                <ul className="mt-4 space-y-3">
+                  {archived.map((h) => (
+                    <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span>{h.name}</span>
+                      <span className="text-stone-600 dark:text-zinc-400">
+                        Longest streak {h.longest_streak} · {percent(h.rate_30)} in the last 30 days
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+
+        {tab === "year" &&
+          (yearData && yearData.year === year ? (
+            <Year
+              data={yearData}
+              habits={dashboard.habits}
+              onSetDay={onSetDay}
+              onYear={(delta) => goYear(year + delta)}
             />
-            {day && (
-              <button type="button" className={BUTTON_QUIET} onClick={() => setDay(null)}>
-                Clear day
-              </button>
+          ) : (
+            <Skeleton label={`Loading ${year}`} />
+          ))}
+
+        {tab === "month" && (
+          <>
+            <div role="group" aria-label="Choose a month" className="flex flex-wrap items-end gap-4">
+              <div>
+                <p className="mb-1 text-sm font-medium">Year</p>
+                <div className="flex items-center gap-2">
+                  <button type="button" className={BUTTON_QUIET} onClick={() => goYear(year - 1)}>
+                    ← {year - 1}
+                  </button>
+                  <span className="min-w-12 text-center font-semibold tabular-nums">{year}</span>
+                  {year < now && (
+                    <button type="button" className={BUTTON_QUIET} onClick={() => goYear(year + 1)}>
+                      {year + 1} →
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="stats-month" className="mb-1 block text-sm font-medium">
+                  Month
+                </label>
+                <select id="stats-month" className={INPUT} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                  {MONTH_NAMES.map((name, i) => (
+                    <option key={name} value={i + 1}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {monthData && monthData.year === year && monthData.month === month ? (
+              <section aria-labelledby="sheet-heading" className={`${CARD} space-y-4`}>
+                <h2 id="sheet-heading" className="font-semibold">
+                  Score sheet · {MONTH_NAMES[month - 1]} {year}
+                </h2>
+                <ScorePanel data={monthData} />
+              </section>
+            ) : (
+              <Skeleton label="Loading the score sheet" />
             )}
-          </div>
-        </div>
+          </>
+        )}
+
+        {tab === "day" && (
+          <>
+            <div role="group" aria-label="Choose a day" className="flex flex-wrap items-end gap-3">
+              <div>
+                <label htmlFor="stats-day" className="mb-1 block text-sm font-medium">
+                  Day
+                </label>
+                <input
+                  id="stats-day"
+                  type="date"
+                  className={INPUT}
+                  value={day}
+                  max={today}
+                  onChange={(e) => pickDay(e.target.value)}
+                />
+              </div>
+              <button type="button" className={BUTTON_QUIET} onClick={() => shiftDay(-1)}>
+                ← Previous day
+              </button>
+              <button type="button" className={BUTTON_QUIET} onClick={() => shiftDay(1)} disabled={day >= today}>
+                Next day →
+              </button>
+              {day !== today && (
+                <button type="button" className={BUTTON_QUIET} onClick={() => pickDay(today)}>
+                  Today
+                </button>
+              )}
+            </div>
+            <p className="text-sm text-stone-600 dark:text-zinc-400">{longDay(day)}</p>
+            {selectedDay && yearData ? (
+              <section aria-labelledby="stats-day-heading" className={`${CARD} space-y-3`}>
+                <h2 id="stats-day-heading" className="sr-only">
+                  Ticks for {longDay(day)}
+                </h2>
+                <DayPanel day={selectedDay} today={yearData.today} habits={active} onSetDay={onSetDay} />
+              </section>
+            ) : (
+              <Skeleton label="Loading that day" />
+            )}
+          </>
+        )}
       </div>
-
-      {error && <ErrorBox message={error} />}
-
-      {month !== 0 &&
-        (monthData && monthData.year === year && monthData.month === month ? (
-          <section aria-labelledby="sheet-heading" className={`${CARD} space-y-4`}>
-            <h2 id="sheet-heading" className="font-semibold">
-              Score sheet · {MONTH_NAMES[month - 1]} {year}
-            </h2>
-            <ScorePanel data={monthData} />
-          </section>
-        ) : (
-          <Skeleton label="Loading the score sheet" />
-        ))}
-
-      {day && selectedDay && yearData && (
-        <section aria-labelledby="stats-day-heading" className={`${CARD} space-y-3`}>
-          <h2 id="stats-day-heading" className="font-semibold">
-            Tick a day
-          </h2>
-          <DayPanel day={selectedDay} today={yearData.today} habits={active} onSetDay={onSetDay} />
-        </section>
-      )}
-
-      {yearData && yearData.year === year ? (
-        <Year
-          data={yearData}
-          habits={dashboard.habits}
-          onSetDay={onSetDay}
-          onYear={(delta) => moveTo(year + delta, month)}
-        />
-      ) : (
-        <Skeleton label={`Loading ${year}`} />
-      )}
     </section>
   );
 }

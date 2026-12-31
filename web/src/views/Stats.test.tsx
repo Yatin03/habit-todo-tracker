@@ -1,60 +1,67 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Dashboard, type MonthData, type YearData } from "../api";
 import { Stats } from "./Stats";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const today = "2026-12-30";
+const dashboard: Dashboard = { today, habits: [], overall_rate_30: null, tasks: [] };
+const monthData: MonthData = {
+  year: 2026,
+  month: 12,
+  today,
+  days: Array.from({ length: 31 }, (_, i) => `2026-12-${pad(i + 1)}`),
+  totals: Array.from({ length: 31 }, () => 0),
+  habits: [],
+};
+const yearData: YearData = { year: 2026, today, days: [] };
+
+beforeEach(() => {
+  vi.spyOn(api, "year").mockResolvedValue(yearData);
+  vi.spyOn(api, "month").mockResolvedValue(monthData);
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-const now = new Date();
-const year = now.getFullYear();
-const month = now.getMonth() + 1;
-const pad = (n: number) => String(n).padStart(2, "0");
-const today = `${year}-${pad(month)}-${pad(now.getDate())}`;
-const daysInMonth = new Date(year, month, 0).getDate();
+function renderStats() {
+  render(<Stats dashboard={dashboard} onSetDay={vi.fn()} />);
+}
 
-const dashboard: Dashboard = { today, habits: [], overall_rate_30: null, tasks: [] };
-const monthData: MonthData = {
-  year,
-  month,
-  today,
-  days: Array.from({ length: daysInMonth }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`),
-  totals: Array.from({ length: daysInMonth }, () => 0),
-  habits: [],
-};
-const yearData: YearData = { year, today, days: [] };
-
-describe("Stats", () => {
-  it("shows the score sheet for the chosen month and hides it for the whole year", async () => {
-    vi.spyOn(api, "year").mockResolvedValue(yearData);
-    vi.spyOn(api, "month").mockResolvedValue(monthData);
-    render(<Stats dashboard={dashboard} onSetDay={vi.fn()} />);
-
-    expect(await screen.findByRole("heading", { name: /Score sheet/ })).toBeTruthy();
-
-    await userEvent.selectOptions(screen.getByLabelText("Month"), "0");
-    await waitFor(() => expect(screen.queryByRole("heading", { name: /Score sheet/ })).toBeNull());
+describe("Stats tabs", () => {
+  it("opens on Overview and lists the four views", () => {
+    renderStats();
+    expect(screen.getByRole("tab", { name: "Overview", selected: true })).toBeTruthy();
+    expect(screen.getByText("Overall, last 30 days")).toBeTruthy();
+    for (const name of ["Year", "Month", "Day"]) expect(screen.getByRole("tab", { name })).toBeTruthy();
   });
 
-  it("filters to a single day and shows its tick panel", async () => {
-    vi.spyOn(api, "year").mockResolvedValue(yearData);
-    vi.spyOn(api, "month").mockResolvedValue(monthData);
-    render(<Stats dashboard={dashboard} onSetDay={vi.fn()} />);
-
-    const dayInput = screen.getByLabelText("Day") as HTMLInputElement;
-    await userEvent.type(dayInput, `${year}-${pad(month)}-01`);
-    await waitFor(() => expect(dayInput.value).toBe(`${year}-${pad(month)}-01`));
-    expect(screen.getByRole("button", { name: "Clear day" })).toBeTruthy();
+  it("Month tab shows a month filter and that month's score sheet", async () => {
+    renderStats();
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    expect(screen.getByRole("group", { name: "Choose a month" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Score sheet · December 2026/ })).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Month", { selector: "select" }), "11");
+    await waitFor(() => expect(api.month).toHaveBeenLastCalledWith(2026, 11));
   });
 
-  it("keeps the old Year heatmap reachable on this page", async () => {
-    vi.spyOn(api, "year").mockResolvedValue(yearData);
-    vi.spyOn(api, "month").mockResolvedValue(monthData);
-    render(<Stats dashboard={dashboard} onSetDay={vi.fn()} />);
-    expect(await screen.findByRole("heading", { name: String(year) })).toBeTruthy();
+  it("Year tab shows the year heatmap", async () => {
+    renderStats();
+    await userEvent.click(screen.getByRole("tab", { name: "Year" }));
+    expect(await screen.findByRole("heading", { name: "2026" })).toBeTruthy();
+  });
+
+  it("Day tab has a day filter with previous and next controls", async () => {
+    renderStats();
+    await userEvent.click(screen.getByRole("tab", { name: "Day" }));
+    const input = screen.getByLabelText("Day", { selector: "input" }) as HTMLInputElement;
+    expect(input.value).toBe(today);
+    expect((screen.getByRole("button", { name: "Next day →" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "← Previous day" }));
+    await waitFor(() => expect((screen.getByLabelText("Day", { selector: "input" }) as HTMLInputElement).value).toBe("2026-12-29"));
   });
 });
