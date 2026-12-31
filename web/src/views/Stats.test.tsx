@@ -33,10 +33,11 @@ function renderStats() {
 }
 
 describe("Stats tabs", () => {
-  it("opens on Overview and lists the four views", () => {
+  it("opens on Overview with this month's score sheet", async () => {
     renderStats();
     expect(screen.getByRole("tab", { name: "Overview", selected: true })).toBeTruthy();
     expect(screen.getByText("Overall, last 30 days")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Score sheet · December 2026/ })).toBeTruthy();
     for (const name of ["Year", "Month", "Day"]) expect(screen.getByRole("tab", { name })).toBeTruthy();
   });
 

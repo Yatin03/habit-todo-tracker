@@ -85,7 +85,9 @@ function ScoreGraph({ data }: { data: MonthData }) {
           <circle key={i} cx={x(i)} cy={y(n)} r={2.5} className="fill-stone-900 dark:fill-zinc-100" />
         ))}
       </svg>
-      <p className="mt-2 text-sm font-semibold tracking-wide">EVERY DAY COUNTS.</p>
+      <p className="mt-3 text-sm font-bold tracking-wide">EVERY DAY COUNTS.</p>
+      <p className="text-xs text-stone-600 dark:text-zinc-400">Track it. Improve it.</p>
+      <p className="text-xs text-stone-600 dark:text-zinc-400">Become your best self.</p>
     </figure>
   );
 }

@@ -47,6 +47,7 @@ export function Stats({ dashboard, onSetDay }: Props) {
   const [day, setDay] = useState(today);
   const [yearData, setYearData] = useState<YearData | null>(null);
   const [monthData, setMonthData] = useState<MonthData | null>(null);
+  const [thisMonth, setThisMonth] = useState<MonthData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const active = dashboard.habits.filter((h) => !h.archived);
   const archived = dashboard.habits.filter((h) => h.archived);
@@ -66,6 +67,22 @@ export function Stats({ dashboard, onSetDay }: Props) {
       live = false;
     };
   }, [year, dashboard]);
+
+  // Overview always shows the current month's score sheet.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const data = await api.month(Number(today.slice(0, 4)), Number(today.slice(5, 7)));
+        if (live) setThisMonth(data);
+      } catch (e) {
+        if (live) setError(messageOf(e));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [today, dashboard]);
 
   useEffect(() => {
     if (tab !== "month") return;
@@ -164,6 +181,17 @@ export function Stats({ dashboard, onSetDay }: Props) {
               <p className="text-sm text-stone-600 dark:text-zinc-400">Overall, last 30 days</p>
               <p className="mt-1 text-4xl font-semibold tabular-nums">{percent(dashboard.overall_rate_30)}</p>
             </div>
+
+            {thisMonth ? (
+              <section aria-labelledby="overview-sheet-heading" className={`${CARD} space-y-4`}>
+                <h2 id="overview-sheet-heading" className="font-semibold">
+                  Score sheet · {MONTH_NAMES[thisMonth.month - 1]} {thisMonth.year}
+                </h2>
+                <ScorePanel data={thisMonth} />
+              </section>
+            ) : (
+              <Skeleton label="Loading the score sheet" />
+            )}
 
             {active.length === 0 ? (
               <p className="text-stone-600 dark:text-zinc-400">Add a habit in Manage to see its stats here.</p>
