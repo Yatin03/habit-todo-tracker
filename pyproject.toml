@@ -12,6 +12,10 @@ dependencies = [
   "pyyaml>=6.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Yatin03/habitgit"
+Issues = "https://github.com/Yatin03/habitgit/issues"
+
 [project.scripts]
 habitgit = "habitgit.cli:app"
 

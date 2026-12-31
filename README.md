@@ -1,40 +1,66 @@
-# HabitGit
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/logo.svg" alt="HabitGit logo" width="96" height="96">
+</p>
 
-**A habit tracker where every tick is a git commit.** Your history lives in a plain
-folder of YAML files, in a git repo you own. Nothing leaves your machine.
+<h1 align="center">HabitGit</h1>
 
-![Year heatmap](docs/screenshots/year-light.png)
+<p align="center">
+  A local-first habit tracker where every tick is a git commit.
+</p>
 
-- **Today:** one-click habit rows with your current streak and undo, plus daily to-dos. A to-do you did not finish on its day moves to a red Delayed section at the bottom, with the days it is late.
-- **Year heatmap:** overall or per habit. Hover for details, click a day to edit it.
-- **Month:** a day-by-day list of habits, with done counts, daily totals and a score graph. Press a habit to tick it.
-- **Print:** the Month page prints as a black and white A4 sheet for paper tracking.
-- **Stats:** current streak, longest streak and 30-day completion rate.
-- **Manage:** add, edit, reorder and archive habits, with icon, colour and schedule.
+<p align="center">
+  <a href="https://github.com/Yatin03/habitgit/actions/workflows/ci.yml"><img src="https://github.com/Yatin03/habitgit/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/Yatin03/habitgit/releases"><img src="https://img.shields.io/github/v/release/Yatin03/habitgit" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0d9488" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-0d9488" alt="Python 3.11 or newer">
+</p>
+
+Your habits live in a plain folder of YAML files, inside a git repo that you own.
+There is no account and no cloud, and nothing leaves your machine.
+
+![Stats page with the monthly score sheet](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/stats-light.png)
+
+## Features
+
+- **Today:** tick habits in one click, see your streaks, and undo mistakes.
+- **To-dos:** add one-off tasks. They expire at the end of their day by default. Turn that off and an unfinished task moves to a red Delayed section showing how late it is.
+- **Score sheet:** a graph and a day-by-day grid of how many habits you finished.
+- **Month:** tick any past day, or print the month as a black and white A4 sheet.
+- **Stats:** streaks and 30-day rates, a year heatmap, and views for any month or day.
+- **Flexible schedules:** every day, chosen weekdays, or N times a week, with an optional end date.
 - **History:** a readable timeline of the commits behind your data.
-- Light and dark themes, works on a phone, keyboard-first, reduced motion respected.
+- **Command line:** tick, undo and check your status from a terminal.
+- Light and dark themes, a phone layout, and keyboard support.
+
+| Light | Dark |
+| --- | --- |
+| ![Today in light mode](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/today-light.png) | ![Today in dark mode](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/today-dark.png) |
 
 ## Install
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/), and git.
+You need Python 3.11+, [uv](https://docs.astral.sh/uv/) and git.
 
 ```bash
-git clone <this repo> habitgit && cd habitgit
-uv tool install .
-habitgit init          # creates ~/habitgit-data as a private git repo (no remote)
-habitgit              # opens the dashboard at http://127.0.0.1:8770
-HABITGIT_PORT=8771 habitgit   # use another port if 8770 is taken
+uv tool install git+https://github.com/Yatin03/habitgit@v0.1.0
+habitgit
 ```
 
-Try it with a year of made-up data in a temporary folder (deleted when you quit):
+The dashboard opens at <http://127.0.0.1:8770>. The first run creates `~/habitgit-data`,
+a private git repo with no remote. You do not need Node.
+
+To try it first with a year of made-up data in a temporary folder:
 
 ```bash
 habitgit --demo
 ```
 
-The built dashboard ships inside the Python package, so you do not need Node to run it.
+If port 8770 is taken, choose another one:
 
-## Use
+```bash
+HABITGIT_PORT=8771 habitgit
+```
+
+## Command line
 
 ```bash
 habitgit tick reading                 # today
@@ -52,6 +78,7 @@ Files are the source of truth. Git is the history.
 ```
 ~/habitgit-data/
 ├── habits.yaml          # habit definitions, in display order
+├── tasks.yaml           # to-dos, created with the first one
 └── log/2026/12.yaml     # ticks for one month
 ```
 
@@ -63,7 +90,7 @@ habits:
   name: Reading
   icon: book
   colour: teal
-  schedule: {type: weekdays, days: [mon, tue, wed, thu, fri]}
+  schedule: {type: weekdays, days: [mon, tue, wed, thu, fri], ends: '2027-06-30'}  # ends is optional
   archived: false
 ```
 
@@ -81,6 +108,7 @@ Every change is one commit touching one file, with a message like:
 habit(reading): done 2026-12-30
 habit(reading): undo 2026-12-30
 habits: add gym
+task: add Call the bank
 ```
 
 Undo is a new commit. History is never rewritten. A backdated tick records the chosen
@@ -90,6 +118,7 @@ date in the file, and the commit keeps its real time.
 
 - **A day is your local day.** Ticks use the date on your machine when you tick.
 - **Daily and weekday habits:** unscheduled days are skipped. They never break a streak.
+- **An end date** stops a habit. Later days never break its streak or lower its rate.
 - **Today stays open** until it ends, so an unfinished today does not break your streak.
 - **N times a week:** weeks run Monday to Sunday. The current week stays open until it
   reaches N. Failing a past week breaks the streak.
@@ -105,6 +134,7 @@ bundled. Your data repo has no remote, and HabitGit never pushes.
 ## Development
 
 ```bash
+git clone https://github.com/Yatin03/habitgit && cd habitgit
 uv sync --all-groups
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 uv run playwright install chromium   # once, for the end-to-end test
