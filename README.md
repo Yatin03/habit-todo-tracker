@@ -22,7 +22,8 @@ You need Python 3.11+, [uv](https://docs.astral.sh/uv/), and git.
 git clone <this repo> habitgit && cd habitgit
 uv tool install .
 habitgit init          # creates ~/habitgit-data as a private git repo (no remote)
-habitgit              # opens the dashboard at http://127.0.0.1:8765
+habitgit              # opens the dashboard at http://127.0.0.1:8770
+HABITGIT_PORT=8771 habitgit   # use another port if 8770 is taken
 ```
 
 Try it with a year of made-up data in a temporary folder (deleted when you quit):

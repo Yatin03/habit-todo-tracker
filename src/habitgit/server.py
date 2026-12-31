@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import os
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import date
 from pathlib import Path
@@ -30,7 +31,7 @@ from habitgit.core import (
 )
 from habitgit.store import HabitDef
 
-PORT = 8765
+PORT = int(os.environ.get("HABITGIT_PORT", "8770"))
 STATIC_DIR = Path(__file__).parent / "static"
 T = TypeVar("T")
 

@@ -8,18 +8,18 @@ from fastapi.testclient import TestClient
 
 from habitgit import store
 from habitgit.core import HeatState, Schedule, current_streak, day_state, rate_parts_30
-from habitgit.server import create_app
+from habitgit.server import PORT, create_app
 
 TODAY = date(2026, 12, 30)
 WRITE = {
-    "host": "127.0.0.1:8765",
-    "origin": "http://127.0.0.1:8765",
+    "host": f"127.0.0.1:{PORT}",
+    "origin": f"http://127.0.0.1:{PORT}",
     "x-habitgit": "1",
 }
 
 
 def _client(root: Path) -> TestClient:
-    return TestClient(create_app(root, today_fn=lambda: TODAY), base_url="http://127.0.0.1:8765")
+    return TestClient(create_app(root, today_fn=lambda: TODAY), base_url=f"http://127.0.0.1:{PORT}")
 
 
 def test_schedule_with_end_date_round_trips() -> None:

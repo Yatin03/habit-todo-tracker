@@ -4,16 +4,16 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from habitgit import store
-from habitgit.server import create_app
+from habitgit.server import PORT, create_app
 from tests.conftest import commit_count
 
 TODAY = date(2026, 12, 30)
-HOST = {"host": "127.0.0.1:8765"}
-WRITE = {**HOST, "origin": "http://127.0.0.1:8765", "x-habitgit": "1"}
+HOST = {"host": f"127.0.0.1:{PORT}"}
+WRITE = {**HOST, "origin": f"http://127.0.0.1:{PORT}", "x-habitgit": "1"}
 
 
 def _client(root: Path) -> TestClient:
-    return TestClient(create_app(root, today_fn=lambda: TODAY), base_url="http://127.0.0.1:8765")
+    return TestClient(create_app(root, today_fn=lambda: TODAY), base_url=f"http://127.0.0.1:{PORT}")
 
 
 def test_dashboard_reports_habits_and_stats(root: Path) -> None:
@@ -120,7 +120,7 @@ def test_write_without_origin_is_refused(root: Path) -> None:
 
 def test_dns_rebinding_host_is_refused(root: Path) -> None:
     client = _client(root)
-    assert client.get("/api/dashboard", headers={"host": "evil.example:8765"}).status_code == 403
+    assert client.get("/api/dashboard", headers={"host": f"evil.example:{PORT}"}).status_code == 403
 
 
 def test_month_endpoint_counts_ticks_and_states(root: Path) -> None:
@@ -172,7 +172,8 @@ def test_bad_todo_date_is_a_400(root: Path) -> None:
 
 def test_dashboard_works_before_the_data_folder_exists(tmp_path: Path) -> None:
     client = TestClient(
-        create_app(tmp_path / "missing", today_fn=lambda: TODAY), base_url="http://127.0.0.1:8765"
+        create_app(tmp_path / "missing", today_fn=lambda: TODAY),
+        base_url=f"http://127.0.0.1:{PORT}",
     )
     r = client.get("/api/dashboard", headers=HOST)
     assert r.status_code == 200
