@@ -43,4 +43,4 @@ jobs:
       - run: npm run build
       - run: npx vitest run
       - name: Built assets match the source
-        run: test -z "$(git status --porcelain -- src/habitgit/static)"
+        run: test -z "$(git status --porcelain -- src/habit_todo_tracker/static)"

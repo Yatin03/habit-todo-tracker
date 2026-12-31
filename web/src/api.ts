@@ -72,7 +72,6 @@ export interface MonthData {
 }
 
 export interface HistoryEntry {
-  sha: string;
   when: string;
   subject: string;
   habit_id: string | null;
@@ -94,14 +93,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (method !== "GET") {
     // The custom header makes browsers send a CORS preflight for cross-site pages,
     // which the server refuses. Same-origin requests pass.
-    init.headers = { "Content-Type": "application/json", "X-HabitGit": "1" };
+    init.headers = { "Content-Type": "application/json", "X-Habit-Todo": "1" };
     init.body = JSON.stringify(body ?? {});
   }
   let res: Response;
   try {
     res = await fetch(path, init);
   } catch {
-    throw new ApiError("HabitGit has stopped. Run `habitgit` in a terminal, then press Try again.");
+    throw new ApiError("Habit & Todo Tracker has stopped. Run `habit-todo` in a terminal, then press Try again.");
   }
   if (!res.ok) {
     let detail = `Something went wrong (${res.status}).`;

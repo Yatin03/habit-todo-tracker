@@ -1,6 +1,6 @@
-"""Files are the source of truth; git is the history.
+"""Plain YAML files hold the data; activity.log is the history.
 
-Every write takes one lock, changes one file, and commits only that file.
+Every write takes one lock, replaces one file, and adds one line to the log.
 Reads never write.
 """
 
@@ -21,19 +21,22 @@ from typing import Any
 
 import yaml
 
-from habitgit.core import (
+from habit_todo_tracker.core import (
     COLOURS,
     ICONS,
     Schedule,
     local_today,
 )
 
-DATA_ENV = "HABITGIT_DATA"
+DATA_ENV = "HABIT_TODO_DATA"
+HABITS_FILE = "habits.yaml"
+TASKS_FILE = "tasks.yaml"
+ACTIVITY_FILE = "activity.log"
 HISTORY_RE = re.compile(r"^habit\((?P<id>[^)]+)\): (?P<verb>done|undo) (?P<day>\d{4}-\d{2}-\d{2})$")
 
 
 class StoreError(Exception):
-    """A user-facing problem: unknown habit, archived habit, git failure, bad input."""
+    """A user-facing problem: unknown habit, archived habit, bad input."""
 
 
 @dataclass(frozen=True)
@@ -48,7 +51,6 @@ class HabitDef:
 
 @dataclass(frozen=True)
 class HistoryEntry:
-    sha: str
     when: datetime
     subject: str
     habit_id: str | None
@@ -58,34 +60,54 @@ class HistoryEntry:
 
 def data_dir() -> Path:
     env = os.environ.get(DATA_ENV)
-    return Path(env).expanduser() if env else Path.home() / "habitgit-data"
+    return Path(env).expanduser() if env else Path.home() / "habit-todo-data"
 
 
-def _git(root: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
-    )
-    if result.returncode != 0:
-        raise StoreError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout
+def old_data_dir() -> Path | None:
+    """Where version 0.1 (named HabitGit) kept its data. Not used with a custom folder."""
+    if os.environ.get(DATA_ENV):
+        return None
+    return Path(os.environ.get("HABITGIT_DATA") or Path.home() / "habitgit-data").expanduser()
 
 
-def init_repo(root: Path) -> None:
-    """Create the data repo if missing. Never adds a remote."""
-    root.mkdir(parents=True, exist_ok=True)
-    if not (root / ".git").exists():
-        _git(root, "init", "-q")
-    habits = root / "habits.yaml"
-    if not habits.exists():
-        habits.write_text(yaml.safe_dump({"habits": []}, sort_keys=False))
-        _git(root, "add", "--", "habits.yaml")
-        _git(root, "commit", "-q", "-m", "habitgit: init", "--only", "--", "habits.yaml")
+def init_data(root: Path, old: Path | None = None) -> str | None:
+    """Create the data folder if missing, copying version 0.1 data from `old` if it exists.
+
+    Returns "created", "imported", or None if the folder was already set up.
+    """
+    with _locked(root):
+        if (root / HABITS_FILE).exists():
+            return None
+        if old and (old / HABITS_FILE).exists():
+            _import_old(old, root)
+            return "imported"
+        _save(root, HABITS_FILE, {"habits": []}, "data: created")
+        return "created"
+
+
+def _import_old(old: Path, root: Path) -> None:
+    """Copy version 0.1 data and its git history. The old folder is only read."""
+    try:
+        log = subprocess.run(
+            ["git", "-C", str(old), "log", "--reverse", "--format=%aI%x09%s"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        log = ""  # no git on this machine: the ticks still come across, only the timeline is lost
+    _write(root / ACTIVITY_FILE, log.replace("\thabitgit: init\n", "\tdata: created\n"))
+    for path in [*(old / "log").glob("*/*.yaml"), old / TASKS_FILE, old / HABITS_FILE]:
+        # habits.yaml goes last: it marks the import as finished, so a stopped one runs again.
+        if path.exists():
+            _write(root / path.relative_to(old), path.read_text(encoding="utf-8"))
 
 
 @contextmanager
 def _locked(root: Path) -> Iterator[None]:
-    """One writer at a time, across the CLI and the dashboard server. Not reentrant."""
-    with open(root / ".git" / "habitgit.lock", "w") as lock:
+    """One writer at a time, across the command line and the dashboard. Not reentrant."""
+    root.mkdir(parents=True, exist_ok=True)
+    with open(root / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             yield
@@ -93,14 +115,30 @@ def _locked(root: Path) -> Iterator[None]:
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
+def _write(path: Path, text: str) -> None:
+    """Replace a file in one step, so a crash never leaves it half written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(text, encoding="utf-8")
+    os.replace(temp, path)
+
+
+def _save(root: Path, name: str, data: dict[str, Any], message: str) -> None:
+    """Write one data file, then add one line to the activity log. Call under the lock."""
+    _write(root / name, yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    when = datetime.now().astimezone().isoformat(timespec="seconds")
+    with open(root / ACTIVITY_FILE, "a", encoding="utf-8") as log:
+        log.write(f"{when}\t{message}\n")
+
+
 # --- habits.yaml -----------------------------------------------------------------------
 
 
 def _parse_habits(root: Path) -> list[HabitDef]:
-    path = root / "habits.yaml"
+    path = root / HABITS_FILE
     if not path.exists():  # no data folder yet: show an empty list, never crash
         return []
-    data = yaml.safe_load(path.read_text()) or {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     habits: list[HabitDef] = []
     for item in data.get("habits", []):
         habits.append(
@@ -137,16 +175,13 @@ def _write_habits(root: Path, habits: list[HabitDef], message: str) -> None:
         }
         for h in habits
     ]
-    path = root / "habits.yaml"
-    path.write_text(yaml.safe_dump({"habits": items}, sort_keys=False, allow_unicode=True))
-    _git(root, "add", "--", "habits.yaml")
-    _git(root, "commit", "-q", "-m", message, "--only", "--", "habits.yaml")
+    _save(root, HABITS_FILE, {"habits": items}, message)
 
 
 def _mutate_habits(
     root: Path, change: Callable[[list[HabitDef]], tuple[list[HabitDef], str, Any]]
 ) -> Any:
-    """Load, change, write and commit habits.yaml under the lock. Returns the change's result."""
+    """Load, change and save habits.yaml under the lock. Returns the change's result."""
     with _locked(root):
         habits = _parse_habits(root)
         new, message, result = change(habits)
@@ -248,13 +283,13 @@ def _month_file(root: Path, day: date) -> Path:
 def _read_month(path: Path) -> dict[str, dict[str, bool]]:
     if not path.exists():
         return {}
-    return yaml.safe_load(path.read_text()) or {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
 def set_done(root: Path, habit_id: str, day: date, done: bool, today: date | None = None) -> bool:
     """Make `habit_id` done or not done on `day`. Returns False if nothing changed.
 
-    A change is exactly one commit that touches only that month's file.
+    A change rewrites only that month's file and adds one line to the activity log.
     """
     today = today or local_today()
     if day > today:
@@ -280,12 +315,9 @@ def set_done(root: Path, habit_id: str, day: date, done: bool, today: date | Non
             data[key].pop(habit_id, None)
             if not data[key]:
                 del data[key]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(yaml.safe_dump(data, sort_keys=True))
-        rel = path.relative_to(root).as_posix()
         verb = "done" if done else "undo"
-        _git(root, "add", "--", rel)
-        _git(root, "commit", "-q", "-m", f"habit({habit_id}): {verb} {key}", "--only", "--", rel)
+        name = path.relative_to(root).as_posix()
+        _save(root, name, dict(sorted(data.items())), f"habit({habit_id}): {verb} {key}")
     return True
 
 
@@ -307,16 +339,19 @@ def done_days(root: Path, habit_id: str, year: int) -> set[date]:
 
 
 def history(root: Path, limit: int = 200) -> list[HistoryEntry]:
-    if not (root / ".git").exists():
+    """The newest `limit` changes, newest first."""
+    path = root / ACTIVITY_FILE
+    if not path.exists():
         return []
-    raw = _git(root, "log", f"-n{limit}", "--format=%H%x1f%aI%x1f%s")
+    lines = path.read_text(encoding="utf-8").splitlines()
     entries: list[HistoryEntry] = []
-    for line in raw.splitlines():
-        sha, when, subject = line.split("\x1f", 2)
+    for line in reversed(lines[-limit:]):
+        when, _, subject = line.partition("\t")
+        if not subject:  # a blank or hand-edited line must not break the page
+            continue
         match = HISTORY_RE.match(subject)
         entries.append(
             HistoryEntry(
-                sha=sha,
                 when=datetime.fromisoformat(when),
                 subject=subject,
                 habit_id=match["id"] if match else None,
@@ -328,8 +363,6 @@ def history(root: Path, limit: int = 200) -> list[HistoryEntry]:
 
 
 # --- to-dos (not habits): one-off tasks with a due day -----------------------------------
-
-TASKS_FILE = "tasks.yaml"
 
 
 @dataclass(frozen=True)
@@ -345,7 +378,7 @@ def load_tasks(root: Path) -> list[TaskDef]:
     path = root / TASKS_FILE
     if not path.exists():
         return []
-    data = yaml.safe_load(path.read_text()) or {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     tasks: list[TaskDef] = []
     for item in data.get("tasks", []):
         done = item.get("done_on")
@@ -361,7 +394,7 @@ def load_tasks(root: Path) -> list[TaskDef]:
     return tasks
 
 
-def _commit_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
+def _save_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
     items = []
     for t in tasks:
         item: dict[str, Any] = {
@@ -373,11 +406,7 @@ def _commit_tasks(root: Path, tasks: list[TaskDef], message: str) -> None:
         if t.expires:
             item["expires"] = True
         items.append(item)
-    (root / TASKS_FILE).write_text(
-        yaml.safe_dump({"tasks": items}, sort_keys=False, allow_unicode=True)
-    )
-    _git(root, "add", "--", TASKS_FILE)
-    _git(root, "commit", "-q", "-m", message, "--only", "--", TASKS_FILE)
+    _save(root, TASKS_FILE, {"tasks": items}, message)
 
 
 def add_task(root: Path, title: str, due: date, expires: bool = False) -> TaskDef:
@@ -387,7 +416,7 @@ def add_task(root: Path, title: str, due: date, expires: bool = False) -> TaskDe
     with _locked(root):
         tasks = load_tasks(root)
         task = TaskDef(secrets.token_hex(4), title, due, None, expires)
-        _commit_tasks(root, [*tasks, task], f"task: add {title}")
+        _save_tasks(root, [*tasks, task], f"task: add {title}")
     return task
 
 
@@ -404,5 +433,5 @@ def set_task_done(root: Path, task_id: str, done: bool, today: date) -> bool:
             return False
         tasks[i] = replace(task, done_on=today if done else None)
         verb = "done" if done else "reopen"
-        _commit_tasks(root, tasks, f"task: {verb} {task.title}")
+        _save_tasks(root, tasks, f"task: {verb} {task.title}")
     return True

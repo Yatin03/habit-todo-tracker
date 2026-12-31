@@ -3,13 +3,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from habitgit import store
-from habitgit.server import PORT, create_app
-from tests.conftest import commit_count
+from habit_todo_tracker import store
+from habit_todo_tracker.server import PORT, create_app
+from tests.conftest import change_count
 
 TODAY = date(2026, 12, 30)
 HOST = {"host": f"127.0.0.1:{PORT}"}
-WRITE = {**HOST, "origin": f"http://127.0.0.1:{PORT}", "x-habitgit": "1"}
+WRITE = {**HOST, "origin": f"http://127.0.0.1:{PORT}", "x-habit-todo": "1"}
 
 
 def _client(root: Path) -> TestClient:
@@ -76,12 +76,12 @@ def test_bad_schedule_is_a_400_not_a_500(root: Path) -> None:
     assert "weekday" in response.json()["detail"]
 
 
-def test_tick_over_the_api_commits_once(root: Path) -> None:
+def test_tick_over_the_api_is_logged_once(root: Path) -> None:
     client = _client(root)
-    before = commit_count(root)
+    before = change_count(root)
     r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=WRITE)
     assert r.json() == {"changed": True}
-    assert commit_count(root) == before + 1
+    assert change_count(root) == before + 1
 
 
 def test_future_tick_over_the_api_is_400(root: Path) -> None:
@@ -89,7 +89,7 @@ def test_future_tick_over_the_api_is_400(root: Path) -> None:
     assert r.status_code == 400
 
 
-def test_history_endpoint_returns_labelled_commits(root: Path) -> None:
+def test_history_endpoint_returns_labelled_changes(root: Path) -> None:
     store.set_done(root, "reading", TODAY, True, today=TODAY)
     entries = _client(root).get("/api/history", headers=HOST).json()
     assert entries[0]["verb"] == "done" and entries[0]["day"] == "2026-12-30"
@@ -98,15 +98,15 @@ def test_history_endpoint_returns_labelled_commits(root: Path) -> None:
 def test_cross_origin_write_is_refused(root: Path) -> None:
     client = _client(root)
     evil = {**WRITE, "origin": "https://evil.example"}
-    before = commit_count(root)
+    before = change_count(root)
     r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=evil)
     assert r.status_code == 403
-    assert commit_count(root) == before
+    assert change_count(root) == before
 
 
 def test_write_without_custom_header_is_refused(root: Path) -> None:
     client = _client(root)
-    no_header = {k: v for k, v in WRITE.items() if k != "x-habitgit"}
+    no_header = {k: v for k, v in WRITE.items() if k != "x-habit-todo"}
     r = client.put("/api/habits/reading/days/2026-12-30", json={"done": True}, headers=no_header)
     assert r.status_code == 403
 

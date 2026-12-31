@@ -67,7 +67,7 @@ export function App() {
 
   useEffect(() => {
     const label = ROUTES.find((r) => r.id === route)?.label ?? "";
-    document.title = `HabitGit · ${label}`;
+    document.title = `Habit & Todo Tracker · ${label}`;
   }, [route]);
 
   const loadDash = useCallback(async () => {
@@ -233,7 +233,7 @@ export function App() {
               <span className="rounded-sm bg-teal-600" />
               <span className="rounded-sm bg-teal-300" />
             </span>
-            HabitGit
+            Habit & Todo Tracker
           </a>
           <nav aria-label="Main">
             <ul className="flex flex-wrap gap-1">

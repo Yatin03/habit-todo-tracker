@@ -1,24 +1,24 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/logo.svg" alt="HabitGit logo" width="96" height="96">
+  <img src="https://raw.githubusercontent.com/Yatin03/habit-todo-tracker/main/docs/logo.svg" alt="Habit &amp; Todo Tracker logo" width="96" height="96">
 </p>
 
-<h1 align="center">HabitGit</h1>
+<h1 align="center">Habit &amp; Todo Tracker</h1>
 
 <p align="center">
-  A local-first habit tracker where every tick is a git commit.
+  A simple habit and to-do tracker that keeps your data on your own computer.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Yatin03/habitgit/actions/workflows/ci.yml"><img src="https://github.com/Yatin03/habitgit/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://github.com/Yatin03/habitgit/releases"><img src="https://img.shields.io/github/v/release/Yatin03/habitgit" alt="Latest release"></a>
+  <a href="https://github.com/Yatin03/habit-todo-tracker/actions/workflows/ci.yml"><img src="https://github.com/Yatin03/habit-todo-tracker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/Yatin03/habit-todo-tracker/releases"><img src="https://img.shields.io/github/v/release/Yatin03/habit-todo-tracker" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0d9488" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-0d9488" alt="Python 3.11 or newer">
 </p>
 
-Your habits live in a plain folder of YAML files, inside a git repo that you own.
-There is no account and no cloud, and nothing leaves your machine.
+Your habits and to-dos live in a folder of plain text files that you can open and read.
+There is no account and no cloud, and nothing leaves your computer.
 
-![Stats page with the monthly score sheet](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/stats-light.png)
+![Stats page with the monthly score sheet](https://raw.githubusercontent.com/Yatin03/habit-todo-tracker/main/docs/screenshots/stats-light.png)
 
 ## Features
 
@@ -28,58 +28,69 @@ There is no account and no cloud, and nothing leaves your machine.
 - **Month:** tick any past day, or print the month as a black and white A4 sheet.
 - **Stats:** streaks and 30-day rates, a year heatmap, and views for any month or day.
 - **Flexible schedules:** every day, chosen weekdays, or N times a week, with an optional end date.
-- **History:** a readable timeline of the commits behind your data.
+- **History:** a readable timeline of every change you make.
 - **Command line:** tick, undo and check your status from a terminal.
 - Light and dark themes, a phone layout, and keyboard support.
 
 | Light | Dark |
 | --- | --- |
-| ![Today in light mode](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/today-light.png) | ![Today in dark mode](https://raw.githubusercontent.com/Yatin03/habitgit/main/docs/screenshots/today-dark.png) |
+| ![Today in light mode](https://raw.githubusercontent.com/Yatin03/habit-todo-tracker/main/docs/screenshots/today-light.png) | ![Today in dark mode](https://raw.githubusercontent.com/Yatin03/habit-todo-tracker/main/docs/screenshots/today-dark.png) |
 
 ## Install
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/) and git.
+You need Python 3.11+, [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv tool install git+https://github.com/Yatin03/habitgit@v0.1.0
-habitgit
+uv tool install https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.2.0/habit_todo_tracker-0.2.0-py3-none-any.whl
+habit-todo
 ```
 
-The dashboard opens at <http://127.0.0.1:8770>. The first run creates `~/habitgit-data`,
-a private git repo with no remote. You do not need Node.
+The dashboard opens at <http://127.0.0.1:8770>. The first run creates your
+data folder, `~/habit-todo-data`.
 
 To try it first with a year of made-up data in a temporary folder:
 
 ```bash
-habitgit --demo
+habit-todo --demo
 ```
 
 If port 8770 is taken, choose another one:
 
 ```bash
-HABITGIT_PORT=8771 habitgit
+HABIT_TODO_PORT=8771 habit-todo
+```
+
+### Upgrading from HabitGit (v0.1)
+
+This app used to be called HabitGit and kept its history in git. Version 0.2 does not use
+git. The first run copies your habits, to-dos and history from `~/habitgit-data` to the new
+folder. The old folder is left as it was, so you can delete it once you are happy.
+
+```bash
+uv tool uninstall habitgit
 ```
 
 ## Command line
 
 ```bash
-habitgit tick reading                 # today
-habitgit tick reading --date 2026-12-24
-habitgit undo reading --date 2026-12-24
-habitgit status                       # today, streaks and 30-day rate
+habit-todo tick reading                 # today
+habit-todo tick reading --date 2026-12-24
+habit-todo undo reading --date 2026-12-24
+habit-todo status                       # today, streaks and 30-day rate
 ```
 
-Set `HABITGIT_DATA=/path/to/folder` to use a different data repo.
+Set `HABIT_TODO_DATA=/path/to/folder` to keep your data somewhere else.
 
 ## Data format
 
-Files are the source of truth. Git is the history.
+Everything is plain text. To back it up, copy the folder.
 
 ```
-~/habitgit-data/
+~/habit-todo-data/
 ├── habits.yaml          # habit definitions, in display order
 ├── tasks.yaml           # to-dos, created with the first one
-└── log/2026/12.yaml     # ticks for one month
+├── log/2026/12.yaml     # ticks for one month
+└── activity.log         # what changed and when, oldest first
 ```
 
 `habits.yaml`:
@@ -102,17 +113,16 @@ habits:
   gym: true
 ```
 
-Every change is one commit touching one file, with a message like:
+Every change adds one line to `activity.log`, which the History page reads:
 
 ```
-habit(reading): done 2026-12-30
-habit(reading): undo 2026-12-30
-habits: add gym
-task: add Call the bank
+2026-12-30T08:15:02+01:00	habit(reading): done 2026-12-30
+2026-12-30T08:16:40+01:00	habit(reading): undo 2026-12-30
+2026-12-30T09:02:11+01:00	task: add Call the bank
 ```
 
-Undo is a new commit. History is never rewritten. A backdated tick records the chosen
-date in the file, and the commit keeps its real time.
+If you tick an earlier day, the file records the day you chose and the log records when
+you ticked it.
 
 ## How streaks work
 
@@ -127,30 +137,28 @@ date in the file, and the commit keeps its real time.
 
 ## Privacy
 
-HabitGit makes no network calls and has no telemetry, accounts, or sync. The dashboard
+The app makes no network calls and has no telemetry, accounts, or sync. The dashboard
 listens only on `127.0.0.1` and refuses writes from other websites. Fonts and icons are
-bundled. Your data repo has no remote, and HabitGit never pushes.
+bundled.
 
 ## Development
 
 ```bash
-git clone https://github.com/Yatin03/habitgit && cd habitgit
+git clone https://github.com/Yatin03/habit-todo-tracker && cd habit-todo-tracker
 uv sync --all-groups
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 uv run playwright install chromium   # once, for the end-to-end test
-uv run pytest                        # uses temporary data repos only
+uv run pytest                        # uses temporary data only
 
 cd web && npm ci && npm run build && npx vitest run
 ```
 
-`npm run build` writes the dashboard into `src/habitgit/static/`. Commit that output
+`npm run build` writes the dashboard into `src/habit_todo_tracker/static/`. Commit that output
 with your source changes. CI fails if the committed build is out of date.
 
-## Known limitations (v0.1)
+## Known limitations
 
 - One tick per habit per day. No counts such as "3 glasses".
-- A tick commits the whole month file, so your own uncommitted edits to that file are committed too.
-- Commits use your git identity. If none is set, ticks fail with the git error.
 - To-dos are one-off. They cannot repeat, be edited or be deleted yet.
 - No import or export, no notifications, no multi-user support, by design.
 

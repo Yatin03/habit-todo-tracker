@@ -14,8 +14,8 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from habitgit import store
-from habitgit.core import (
+from habit_todo_tracker import store
+from habit_todo_tracker.core import (
     HeatState,
     Schedule,
     completion_rate_30,
@@ -29,9 +29,9 @@ from habitgit.core import (
     week_done,
     year_days,
 )
-from habitgit.store import HabitDef
+from habit_todo_tracker.store import HabitDef
 
-PORT = int(os.environ.get("HABITGIT_PORT", "8770"))
+PORT = int(os.environ.get("HABIT_TODO_PORT", "8770"))
 STATIC_DIR = Path(__file__).parent / "static"
 T = TypeVar("T")
 
@@ -132,7 +132,7 @@ def create_app(
     port: int = PORT,
     today_fn: Callable[[], date] = local_today,
 ) -> FastAPI:
-    app = FastAPI(title="HabitGit", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Habit & Todo Tracker", docs_url=None, redoc_url=None, openapi_url=None)
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
@@ -145,7 +145,7 @@ def create_app(
             return JSONResponse({"detail": "bad host"}, status_code=403)
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
-            if origin not in allowed_origins or request.headers.get("x-habitgit") != "1":
+            if origin not in allowed_origins or request.headers.get("x-habit-todo") != "1":
                 return JSONResponse({"detail": "cross-origin write refused"}, status_code=403)
         response: Response = await call_next(request)
         return response
@@ -236,7 +236,6 @@ def create_app(
     def history(limit: int = 200) -> list[dict[str, Any]]:
         return [
             {
-                "sha": e.sha,
                 "when": e.when.isoformat(),
                 "subject": e.subject,
                 "habit_id": e.habit_id,

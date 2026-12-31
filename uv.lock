@@ -233,8 +233,8 @@ wheels = [
 ]
 
 [[package]]
-name = "habitgit"
-version = "0.1.0"
+name = "habit-todo-tracker"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

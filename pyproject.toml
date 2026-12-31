@@ -1,7 +1,7 @@
 [project]
-name = "habitgit"
-version = "0.1.0"
-description = "Local-first habit tracker where every tick is a git commit."
+name = "habit-todo-tracker"
+version = "0.2.0"
+description = "A simple habit and to-do tracker that keeps your data on your own computer."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -13,11 +13,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Yatin03/habitgit"
-Issues = "https://github.com/Yatin03/habitgit/issues"
+Homepage = "https://github.com/Yatin03/habit-todo-tracker"
+Issues = "https://github.com/Yatin03/habit-todo-tracker/issues"
 
 [project.scripts]
-habitgit = "habitgit.cli:app"
+habit-todo = "habit_todo_tracker.cli:app"
 
 [dependency-groups]
 dev = [
@@ -34,7 +34,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/habitgit"]
+packages = ["src/habit_todo_tracker"]
 
 [tool.ruff]
 line-length = 100
@@ -45,7 +45,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["src/habitgit"]
+files = ["src/habit_todo_tracker"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

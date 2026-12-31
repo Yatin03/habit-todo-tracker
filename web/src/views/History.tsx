@@ -24,7 +24,7 @@ export function History({ entries, habits }: Props) {
           History
         </h1>
         <p className="text-sm text-stone-600 dark:text-zinc-400">
-          Every change is a git commit in your data repo. Nothing here is ever rewritten.
+          Every change you make, newest first.
         </p>
       </div>
       {entries.length === 0 ? (
@@ -33,16 +33,13 @@ export function History({ entries, habits }: Props) {
         [...groups].map(([key, items]) => (
           <div key={key}>
             <h2 className="mb-2 text-sm font-semibold text-stone-600 dark:text-zinc-400">{longDay(key)}</h2>
-            <ol className={`${CARD} divide-y divide-stone-200 p-0 dark:divide-zinc-800`}>
-              {items.map((entry) => (
-                <li key={entry.sha} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
+            <ol className={`${CARD} divide-y divide-stone-200 p-0! dark:divide-zinc-800`}>
+              {items.map((entry, i) => (
+                <li key={`${entry.when}-${i}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
                   <time dateTime={entry.when} className="w-14 text-sm tabular-nums text-stone-600 dark:text-zinc-400">
                     {new Date(entry.when).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                   </time>
                   <span className="font-medium">{describe(entry, names)}</span>
-                  <code className="ml-auto text-xs text-stone-500 dark:text-zinc-500" title={entry.subject}>
-                    {entry.sha.slice(0, 7)}
-                  </code>
                 </li>
               ))}
             </ol>
@@ -59,7 +56,7 @@ function describe(entry: HistoryEntry, names: Map<string, string>): string {
     return entry.verb === "done" ? `${name} ticked` : `${name} unticked`;
   }
   const subject = entry.subject;
-  if (subject === "habitgit: init") return "Data repo created";
+  if (subject === "data: created") return "Started tracking";
   if (subject.startsWith("demo:")) return "Made-up demo data added";
   const match = /^habits: (add|edit|archive|restore) (.+)$/.exec(subject);
   if (match) {

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from habitgit import store
+from habit_todo_tracker import store
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
@@ -15,8 +15,8 @@ def test_overdue_todo_shows_delayed_then_completes(running_app: tuple[str, Path]
     base, root = running_app
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     launch: dict[str, object] = {"headless": True}
-    if os.environ.get("HABITGIT_CHROMIUM"):
-        launch["executable_path"] = os.environ["HABITGIT_CHROMIUM"]
+    if os.environ.get("HABIT_TODO_CHROMIUM"):
+        launch["executable_path"] = os.environ["HABIT_TODO_CHROMIUM"]
 
     with playwright_sync.sync_playwright() as p:
         browser = p.chromium.launch(**launch)  # type: ignore[arg-type]
@@ -36,12 +36,12 @@ def test_overdue_todo_shows_delayed_then_completes(running_app: tuple[str, Path]
         delayed = page.get_by_role("list", name="Delayed to-dos")
         delayed.get_by_text("Send the invoice").wait_for()
         assert "Delayed 1 day" in delayed.inner_text()
-        assert store._git(root, "log", "-1", "--format=%s").strip() == "task: add Send the invoice"
+        assert store.history(root)[0].subject == "task: add Send the invoice"
 
-        # Mark done: it leaves the red section and is recorded as a commit.
+        # Mark done: it leaves the red section and is recorded in the log.
         with page.expect_response(lambda r: r.request.method == "PUT" and "/done" in r.url) as done:
             delayed.get_by_role("button", name="Mark done").click()
         assert done.value.status == 200
         page.get_by_role("list", name="Delayed to-dos").wait_for(state="detached")
-        assert store._git(root, "log", "-1", "--format=%s").strip() == "task: done Send the invoice"
+        assert store.history(root)[0].subject == "task: done Send the invoice"
         browser.close()

@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from habitgit.core import (
+from habit_todo_tracker.core import (
     HeatState,
     Schedule,
     completion_rate_30,
@@ -254,7 +254,7 @@ def test_year_has_365_or_366_days() -> None:
 
 
 def test_task_delay_counts_days_late_only_when_open_and_past_due() -> None:
-    from habitgit.core import task_delay
+    from habit_todo_tracker.core import task_delay
 
     today = date(2026, 12, 30)
     assert task_delay(date(2026, 12, 27), None, today) == 3  # open, three days late

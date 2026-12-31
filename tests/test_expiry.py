@@ -6,15 +6,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from habitgit import store
-from habitgit.core import HeatState, Schedule, current_streak, day_state, rate_parts_30
-from habitgit.server import PORT, create_app
+from habit_todo_tracker import store
+from habit_todo_tracker.core import HeatState, Schedule, current_streak, day_state, rate_parts_30
+from habit_todo_tracker.server import PORT, create_app
 
 TODAY = date(2026, 12, 30)
 WRITE = {
     "host": f"127.0.0.1:{PORT}",
     "origin": f"http://127.0.0.1:{PORT}",
-    "x-habitgit": "1",
+    "x-habit-todo": "1",
 }
 
 

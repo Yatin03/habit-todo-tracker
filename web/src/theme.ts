@@ -1,5 +1,5 @@
 export type Theme = "system" | "light" | "dark";
-const KEY = "habitgit-theme";
+const KEY = "habit-todo-theme";
 
 export function storedTheme(): Theme {
   try {

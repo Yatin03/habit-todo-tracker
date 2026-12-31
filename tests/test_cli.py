@@ -4,15 +4,15 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from habitgit import store
-from habitgit.cli import app
+from habit_todo_tracker import store
+from habit_todo_tracker.cli import app
 
 runner = CliRunner()
 
 
 @pytest.fixture
 def env(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("HABITGIT_DATA", str(root))
+    monkeypatch.setenv("HABIT_TODO_DATA", str(root))
     return root
 
 
@@ -45,7 +45,7 @@ def test_bad_date_format_exits_1(env: Path) -> None:
 
 
 def test_tick_without_date_uses_the_local_day(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import habitgit.cli as cli
+    import habit_todo_tracker.cli as cli
 
     monkeypatch.setattr(cli, "local_today", lambda: date(2026, 12, 30))
     r = runner.invoke(app, ["tick", "reading"])

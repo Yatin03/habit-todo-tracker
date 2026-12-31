@@ -6,5 +6,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: "/",
-  build: { outDir: "../src/habitgit/static", emptyOutDir: true },
+  build: { outDir: "../src/habit_todo_tracker/static", emptyOutDir: true },
 });

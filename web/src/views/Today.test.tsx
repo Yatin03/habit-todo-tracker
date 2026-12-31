@@ -58,7 +58,7 @@ describe("Today", () => {
 
   it("shows done as text and offers undo", async () => {
     const { onTick } = renderToday({ habits: [{ ...habit, done_today: true }] });
-    expect(screen.getByText("Done today")).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.children.length === 1 && el.textContent === "Done today")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onTick).toHaveBeenCalledWith(expect.objectContaining({ id: "reading" }), false);
   });

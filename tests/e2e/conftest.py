@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from habitgit import store
-from habitgit.core import Schedule
-from habitgit.server import create_app
+from habit_todo_tracker import store
+from habit_todo_tracker.core import Schedule
+from habit_todo_tracker.server import create_app
 
 
 def _free_port() -> int:
@@ -20,9 +20,9 @@ def _free_port() -> int:
 
 @pytest.fixture
 def running_app(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    """A real server on a free port, with a temporary data repo holding one habit."""
-    root = tmp_path / "habitgit-data"
-    store.init_repo(root)
+    """A real server on a free port, with a temporary data folder holding one habit."""
+    root = tmp_path / "habit-todo-data"
+    store.init_data(root)
     store.add_habit(root, "Reading", "book", "teal", Schedule("daily"))
     port = _free_port()
     config = uvicorn.Config(

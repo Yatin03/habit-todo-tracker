@@ -1,4 +1,4 @@
-"""Browser test for the Month grid: tick from a square, check the commit, then print."""
+"""Browser test for the Month grid: tick from a square, check the log, then print."""
 
 import os
 from datetime import date
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from habitgit import store
+from habit_todo_tracker import store
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
@@ -15,8 +15,8 @@ def test_tick_from_month_grid_and_print(running_app: tuple[str, Path], tmp_path:
     base, root = running_app
     today = date.today().isoformat()
     launch: dict[str, object] = {"headless": True}
-    if os.environ.get("HABITGIT_CHROMIUM"):
-        launch["executable_path"] = os.environ["HABITGIT_CHROMIUM"]
+    if os.environ.get("HABIT_TODO_CHROMIUM"):
+        launch["executable_path"] = os.environ["HABIT_TODO_CHROMIUM"]
 
     with playwright_sync.sync_playwright() as p:
         browser = p.chromium.launch(**launch)  # type: ignore[arg-type]
@@ -31,9 +31,7 @@ def test_tick_from_month_grid_and_print(running_app: tuple[str, Path], tmp_path:
         assert call.value.status == 200
         page.locator(f'button[data-day="{today}"][aria-pressed="true"]').wait_for()
         assert store.done_days(root, "reading", date.today().year) == {date.fromisoformat(today)}
-        assert (
-            store._git(root, "log", "-1", "--format=%s").strip() == f"habit(reading): done {today}"
-        )
+        assert store.history(root)[0].subject == f"habit(reading): done {today}"
 
         # Print: the page gives a black and white A4 landscape sheet.
         page.emulate_media(media="print")
@@ -42,6 +40,7 @@ def test_tick_from_month_grid_and_print(running_app: tuple[str, Path], tmp_path:
         )
         assert (tmp_path / "month.pdf").stat().st_size > 1000
         page.screenshot(
-            path=os.environ.get("HABITGIT_PRINT_SHOT", str(tmp_path / "print.png")), full_page=True
+            path=os.environ.get("HABIT_TODO_PRINT_SHOT", str(tmp_path / "print.png")),
+            full_page=True,
         )
         browser.close()

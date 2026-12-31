@@ -1,6 +1,6 @@
 """Browser test for habit management: add, reorder, edit a past day, archive and restore.
 
-Every step is checked against the git history, not just the screen.
+Every step is checked against the activity log, not just the screen.
 """
 
 import os
@@ -9,21 +9,21 @@ from pathlib import Path
 
 import pytest
 
-from habitgit import store
+from habit_todo_tracker import store
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
 
 def _subjects(root: Path, n: int) -> list[str]:
-    return store._git(root, "log", f"-{n}", "--format=%s").splitlines()
+    return [e.subject for e in store.history(root, n)]
 
 
 def test_add_reorder_edit_archive_restore(running_app: tuple[str, Path]) -> None:
     base, root = running_app
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     launch: dict[str, object] = {"headless": True}
-    if os.environ.get("HABITGIT_CHROMIUM"):
-        launch["executable_path"] = os.environ["HABITGIT_CHROMIUM"]
+    if os.environ.get("HABIT_TODO_CHROMIUM"):
+        launch["executable_path"] = os.environ["HABIT_TODO_CHROMIUM"]
 
     with playwright_sync.sync_playwright() as p:
         browser = p.chromium.launch(**launch)  # type: ignore[arg-type]

@@ -31,11 +31,10 @@ export function Today({ habits, tasks, today, monthData, onTick, onAddTask, onTa
       <Section title="Habits" count={habits.length}>
         {habits.length === 0 ? (
           <Empty title="No habits yet">
-            Add your first habit in <a className="underline" href="#/manage">Manage</a>. Each tick
-            becomes one commit in your data repo.
+            Add your first habit in <a className="underline" href="#/manage">Manage</a>.
           </Empty>
         ) : (
-          <ul className={`${CARD} divide-y divide-stone-200 p-0 dark:divide-zinc-800`} aria-label="Habits for today">
+          <ul className={`${CARD} divide-y divide-stone-200 p-0! dark:divide-zinc-800`} aria-label="Habits for today">
             {habits.map((habit) => (
               <HabitRow key={habit.id} habit={habit} onTick={onTick} />
             ))}
@@ -63,7 +62,7 @@ export function Today({ habits, tasks, today, monthData, onTick, onAddTask, onTa
       <Section title="To-dos" count={todays.length}>
         <AddTaskForm today={today} onAdd={onAddTask} />
         {todays.length > 0 && (
-          <ul className={`${CARD} mt-3 divide-y divide-stone-200 p-0 dark:divide-zinc-800`} aria-label="To-dos for today">
+          <ul className={`${CARD} mt-3 divide-y divide-stone-200 p-0! dark:divide-zinc-800`} aria-label="To-dos for today">
             {todays.map((task) => (
               <TaskRow key={task.id} task={task} onDone={onTaskDone} />
             ))}
@@ -122,8 +121,8 @@ function HabitRow({ habit, onTick }: { habit: HabitView; onTick: Props["onTick"]
         <HabitIcon name={habit.icon} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{habit.name}</p>
-        <p className="truncate text-sm text-stone-600 dark:text-zinc-400">
+        <p className="font-medium break-words sm:truncate">{habit.name}</p>
+        <p className="text-sm text-stone-600 sm:truncate dark:text-zinc-400">
           {streakText(habit)}
           {notScheduled && " · not scheduled today"}
           {habit.schedule.type !== "daily" && ` · ${scheduleLabel(habit.schedule)}`}
@@ -133,7 +132,9 @@ function HabitRow({ habit, onTick }: { habit: HabitView; onTick: Props["onTick"]
         <span key="done" className="inline-flex items-center gap-2 motion-safe:animate-pop">
           <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-white ${colour.fill.replace("fill-", "bg-")}`}>
             <Check aria-hidden="true" className="size-4" />
-            Done today
+            <span>
+              Done<span className="max-sm:sr-only"> today</span>
+            </span>
           </span>
           <button type="button" onClick={() => onTick(habit, false)} className={BUTTON_QUIET}>
             Undo
