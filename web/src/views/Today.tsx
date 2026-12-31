@@ -60,7 +60,7 @@ export function Today({ habits, tasks, today, monthData, onTick, onAddTask, onTa
       )}
 
       <Section title="To-dos" count={todays.length}>
-        <AddTaskForm today={today} onAdd={onAddTask} />
+        <AddTaskForm key={today} today={today} onAdd={onAddTask} />
         {todays.length > 0 && (
           <ul className={`${CARD} mt-3 divide-y divide-stone-200 p-0! dark:divide-zinc-800`} aria-label="To-dos for today">
             {todays.map((task) => (

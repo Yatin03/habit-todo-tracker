@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import socket
+import sys
 import tempfile
 import webbrowser
 from datetime import date
@@ -12,7 +13,7 @@ from pathlib import Path
 import typer
 import uvicorn
 
-from habit_todo_tracker import store
+from habit_todo_tracker import mac, store
 from habit_todo_tracker.core import completion_rate_30, current_streak, local_today
 from habit_todo_tracker.demo import seed_demo
 from habit_todo_tracker.server import PORT, create_app
@@ -92,6 +93,20 @@ def main(
 def init() -> None:
     """Create the data folder."""
     typer.echo(f"data folder ready: {_open_data()}")
+
+
+@app.command("install-app")
+def install_app() -> None:
+    """Mac only: add the app to your Applications folder, so it opens like any other app."""
+    if sys.platform != "darwin":
+        typer.echo("error: the app is for Mac only; run `habit-todo` instead", err=True)
+        raise typer.Exit(1)
+    try:
+        path = mac.install(Path.home() / "Applications")
+    except (store.StoreError, OSError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"Installed {path}\nOpen it from Spotlight: press Cmd+Space and type Habit.")
 
 
 @app.command()

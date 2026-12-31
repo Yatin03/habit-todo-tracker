@@ -29,6 +29,7 @@ There is no account and no cloud, and nothing leaves your computer.
 - **Stats:** streaks and 30-day rates, a year heatmap, and views for any month or day.
 - **Flexible schedules:** every day, chosen weekdays, or N times a week, with an optional end date.
 - **History:** a readable timeline of every change you make.
+- **Mac app:** its own window and Dock icon, no terminal needed.
 - **Command line:** tick, undo and check your status from a terminal.
 - Light and dark themes, a phone layout, and keyboard support.
 
@@ -41,12 +42,27 @@ There is no account and no cloud, and nothing leaves your computer.
 You need Python 3.11+, [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv tool install https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.2.0/habit_todo_tracker-0.2.0-py3-none-any.whl
+uv tool install https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.3.0/habit_todo_tracker-0.3.0-py3-none-any.whl
+```
+
+The first time you open it, it creates your data folder, `~/habit-todo-data`.
+
+### As a Mac app
+
+```bash
+habit-todo install-app
+```
+
+This adds **Habit & Todo Tracker** to the Applications folder in your home folder. Open it
+from Spotlight or Finder like any other app. To remove it, move it to the Bin; your data stays.
+
+### In the browser (Mac and Linux)
+
+```bash
 habit-todo
 ```
 
-The dashboard opens at <http://127.0.0.1:8770>. The first run creates your
-data folder, `~/habit-todo-data`.
+The dashboard opens at <http://127.0.0.1:8770>.
 
 To try it first with a year of made-up data in a temporary folder:
 

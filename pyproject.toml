@@ -1,6 +1,6 @@
 [project]
 name = "habit-todo-tracker"
-version = "0.2.0"
+version = "0.3.0"
 description = "A simple habit and to-do tracker that keeps your data on your own computer."
 readme = "README.md"
 license = { text = "MIT" }
@@ -10,6 +10,7 @@ dependencies = [
   "uvicorn>=0.30",
   "typer>=0.12",
   "pyyaml>=6.0",
+  "pywebview>=6.0; sys_platform == 'darwin'",
 ]
 
 [project.urls]
@@ -46,6 +47,11 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 strict = true
 files = ["src/habit_todo_tracker"]
+
+[[tool.mypy.overrides]]
+module = ["webview", "Foundation"]  # Mac only, so missing on other systems
+ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -121,6 +121,13 @@ export function App() {
     if (route === "history") await loadHistory();
   }, [route, todayKey, monthRef, loadDash, loadTodayMonth, loadMonth, loadHistory]);
 
+  // The window can stay open for days: coming back to it must show the right day.
+  useEffect(() => {
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refresh]);
+
   // Ticks feel instant: the card updates first, then the server confirms.
   async function tick(habit: HabitView, done: boolean) {
     if (!dash) return;
