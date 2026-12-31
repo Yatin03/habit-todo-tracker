@@ -8,6 +8,12 @@ class HabitTodo < Formula
   sha256 "27033859086bab3ae35fc206ccffd27c705369a28a04e88db00499b5f1225e94"
   license "MIT"
 
+  bottle do
+    root_url "https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.3.1"
+    rebuild 1
+    sha256 cellar: :any, arm64_sequoia: "b48e8f5a518b7993860d410e8dfe62e5d3dfd26351a1a3966f3467bb075d6486"
+  end
+
   depends_on "python@3.14"
 
   def install

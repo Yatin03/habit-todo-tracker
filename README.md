@@ -39,10 +39,17 @@ There is no account and no cloud, and nothing leaves your computer.
 
 ## Install
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/).
+With [Homebrew](https://brew.sh):
 
 ```bash
-uv tool install https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.3.0/habit_todo_tracker-0.3.0-py3-none-any.whl
+brew tap Yatin03/habit-todo-tracker https://github.com/Yatin03/habit-todo-tracker
+brew install Yatin03/habit-todo-tracker/habit-todo
+```
+
+Or with Python 3.11+ and [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install https://github.com/Yatin03/habit-todo-tracker/releases/download/v0.3.1/habit_todo_tracker-0.3.1-py3-none-any.whl
 ```
 
 The first time you open it, it creates your data folder, `~/habit-todo-data`.
