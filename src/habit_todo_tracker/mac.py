@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import re
 import shlex
 import shutil
 import socket
@@ -44,9 +45,11 @@ def install(folder: Path) -> Path:
         for name in (store.DATA_ENV, "HABITGIT_DATA", "HABIT_TODO_PORT")
         if (value := os.environ.get(name))
     )
+    # Homebrew deletes the versioned folder on upgrade; its `opt` link always has the current one.
+    python = re.sub(r"/Cellar/([^/]+)/[^/]+/", r"/opt/\1/", sys.executable)
     launcher.write_text(
         f"#!/bin/sh\n{settings}"
-        f"exec {shlex.quote(sys.executable)} -m habit_todo_tracker.mac"
+        f"exec {shlex.quote(python)} -m habit_todo_tracker.mac"
         ' > "$HOME/Library/Logs/habit-todo-tracker.log" 2>&1\n'
     )
     launcher.chmod(0o755)

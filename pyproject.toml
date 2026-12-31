@@ -1,6 +1,6 @@
 [project]
 name = "habit-todo-tracker"
-version = "0.3.0"
+version = "0.3.1"
 description = "A simple habit and to-do tracker that keeps your data on your own computer."
 readme = "README.md"
 license = { text = "MIT" }

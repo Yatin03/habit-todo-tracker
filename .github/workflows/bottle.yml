@@ -1,0 +1,31 @@
+# Builds the ready-made Homebrew package ("bottle"), so people do not need developer tools.
+# For each release: publish it, point Formula/habit-todo.rb at the new wheel (url and sha256),
+# remove the old `bottle do` block, run this, then paste the block it prints into the formula.
+name: Homebrew bottle
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  bottle:
+    runs-on: macos-15 # bottles also work on newer macOS versions, not on older ones
+    env:
+      FORMULA: yatin03/habit-todo-tracker/habit-todo
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - name: Build and test
+        run: |
+          brew tap yatin03/habit-todo-tracker "https://github.com/$GITHUB_REPOSITORY"
+          brew install --build-bottle "$FORMULA"
+          brew test "$FORMULA"
+          brew audit --strict --online --formula "$FORMULA"
+      - name: Package and upload to the release
+        run: |
+          tag="v$(brew list --versions habit-todo | cut -d' ' -f2)"
+          brew bottle --json --root-url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag" "$FORMULA"
+          file=$(ls ./*.bottle*.tar.gz)
+          mv "$file" "${file/--/-}"
+          gh release upload "$tag" "${file/--/-}" --clobber --repo "$GITHUB_REPOSITORY"

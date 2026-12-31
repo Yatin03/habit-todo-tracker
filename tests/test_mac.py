@@ -32,6 +32,16 @@ def test_install_builds_an_app_that_starts_this_python(
     assert mac.install(tmp_path) == bundle  # installing again replaces it
 
 
+def test_an_app_from_homebrew_survives_brew_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mac.subprocess, "run", lambda *_, **__: None)
+    python = "/opt/homebrew/Cellar/habit-todo/0.3.1/libexec/bin/python"
+    monkeypatch.setattr(sys, "executable", python)
+    launcher = mac.install(tmp_path) / "Contents/MacOS/launch"
+    assert "exec /opt/homebrew/opt/habit-todo/libexec/bin/python -m" in launcher.read_text()
+
+
 def test_install_never_replaces_someone_elses_app(tmp_path: Path) -> None:
     other = tmp_path / "Habit & Todo Tracker.app" / "Contents"
     other.mkdir(parents=True)
