@@ -43,16 +43,4 @@ jobs:
       - run: npm run build
       - run: npx vitest run
       - name: Built assets match the source
-        run: test -z " D src/habitgit/static/assets/index-CjnoU7lC.js
- D src/habitgit/static/assets/index-OMhArM8v.css
- M src/habitgit/static/index.html
-?? src/habitgit/static/assets/index-B7wv4hj0.js
-?? src/habitgit/static/assets/index-D5pQt9se.css
-?? src/habitgit/static/assets/inter-cyrillic-ext-wght-normal-BG0jYTdU.woff2
-?? src/habitgit/static/assets/inter-cyrillic-wght-normal-D0yUc97B.woff2
-?? src/habitgit/static/assets/inter-extra-wght-normal-DV7v7bcN.woff2
-?? src/habitgit/static/assets/inter-greek-ext-wght-normal-C3crNfvN.woff2
-?? src/habitgit/static/assets/inter-greek-wght-normal-BtSaepdR.woff2
-?? src/habitgit/static/assets/inter-latin-ext-wght-normal-DZcvxkTI.woff2
-?? src/habitgit/static/assets/inter-latin-wght-normal-CYcOjjCb.woff2
-?? src/habitgit/static/assets/inter-vietnamese-wght-normal-BnELliOh.woff2"
+        run: test -z "$(git status --porcelain -- src/habitgit/static)"
