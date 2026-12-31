@@ -3,7 +3,7 @@ import type { MonthData } from "./api";
 /** The paper score sheet: a score graph beside a day-by-day grid of habits done. */
 export function ScorePanel({ data }: { data: MonthData }) {
   return (
-    <div className="flex flex-col gap-8 md:flex-row md:items-start print:flex-row print:gap-6">
+    <div className="flex flex-wrap items-start gap-8 print:gap-6">
       <ScoreGraph data={data} />
       <ScoreSheet data={data} />
     </div>
@@ -98,16 +98,16 @@ function ScoreSheet({ data }: { data: MonthData }) {
   const rows = Array.from({ length: top + 1 }, (_, k) => top - k);
 
   return (
-    <div className="hidden overflow-x-auto md:block print:block">
-      <table className="border-collapse text-xs tabular-nums">
+    <div className="hidden min-w-[36rem] flex-1 md:block print:block">
+      <table className="w-full table-fixed border-collapse text-xs tabular-nums">
         <caption className="sr-only">Habits done each day. Each column is a day; the filled square is the number done.</caption>
         <thead>
           <tr>
-            <th scope="col" className="pr-3 text-left font-semibold">
+            <th scope="col" className="w-11 text-left font-semibold">
               Done!
             </th>
             {data.days.map((day, i) => (
-              <th key={day} scope="col" className="min-w-7 border border-stone-300 px-1 py-1 font-medium dark:border-zinc-700">
+              <th key={day} scope="col" className="border border-stone-300 px-0 py-1 font-medium dark:border-zinc-700">
                 {i + 1}
               </th>
             ))}
@@ -123,9 +123,9 @@ function ScoreSheet({ data }: { data: MonthData }) {
                 const filled = day <= data.today && data.totals[i] === row;
                 return (
                   <td key={day} className="border border-stone-300 p-0 dark:border-zinc-700">
-                    <div className="grid h-7 w-7 place-items-center">
+                    <div className="grid h-7 place-items-center">
                       {filled && (
-                        <span className="score-fill block size-3.5 rounded-sm bg-stone-900 dark:bg-zinc-100">
+                        <span className="score-fill block size-3 rounded-sm bg-stone-900 dark:bg-zinc-100">
                           <span className="sr-only">
                             Day {i + 1}: {row} done
                           </span>
