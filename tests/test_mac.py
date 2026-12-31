@@ -16,7 +16,10 @@ def test_install_builds_an_app_that_starts_this_python(
 ) -> None:
     monkeypatch.setenv("HABIT_TODO_DATA", "/some/my folder")
     monkeypatch.delenv("HABIT_TODO_PORT", raising=False)
+    indexed: list[str] = []  # mdimport exists only on a Mac
+    monkeypatch.setattr(mac.subprocess, "run", lambda args, **_: indexed.append(args[-1]))
     bundle = mac.install(tmp_path)
+    assert indexed == [str(bundle)]
     info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     assert info["CFBundleName"] == "Habit & Todo Tracker"
     assert "LSEnvironment" not in info  # macOS will not open an unsigned app that has it
