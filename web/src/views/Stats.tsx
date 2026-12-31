@@ -1,12 +1,107 @@
-import type { Dashboard, HabitView } from "../api";
+import { useEffect, useState } from "react";
+import {
+  api,
+  ApiError,
+  type Dashboard,
+  type HabitView,
+  type MonthData,
+  type YearData,
+} from "../api";
 import { colourOf } from "../colours";
 import { percent, scheduleLabel } from "../format";
 import { HabitIcon } from "../icons";
-import { CARD } from "../ui";
+import { ScorePanel } from "../ScoreSheet";
+import { BUTTON_QUIET, CARD, ErrorBox, INPUT, Skeleton } from "../ui";
+import { DayPanel, Year } from "./Year";
 
-export function Stats({ dashboard }: { dashboard: Dashboard }) {
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+interface Props {
+  dashboard: Dashboard;
+  onSetDay: (habitId: string, day: string, done: boolean) => void;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
+}
+
+export function Stats({ dashboard, onSetDay }: Props) {
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1); // 0 means the whole year
+  const [day, setDay] = useState<string | null>(null);
+  const [yearData, setYearData] = useState<YearData | null>(null);
+  const [monthData, setMonthData] = useState<MonthData | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const active = dashboard.habits.filter((h) => !h.archived);
   const archived = dashboard.habits.filter((h) => h.archived);
+
+  // Reload the filtered data whenever the dashboard changes, so a tick shows up here too.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const data = await api.year(year);
+        if (live) setYearData(data);
+      } catch (e) {
+        if (live) setError(messageOf(e));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [year, dashboard]);
+
+  useEffect(() => {
+    if (month === 0) {
+      setMonthData(null);
+      return;
+    }
+    let live = true;
+    void (async () => {
+      try {
+        const data = await api.month(year, month);
+        if (live) setMonthData(data);
+      } catch (e) {
+        if (live) setError(messageOf(e));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [year, month, dashboard]);
+
+  function moveTo(nextYear: number, nextMonth: number) {
+    setYear(nextYear);
+    setMonth(nextMonth);
+    setDay(null);
+  }
+
+  function pickDay(value: string) {
+    if (!value) {
+      setDay(null);
+      return;
+    }
+    setDay(value);
+    setYear(Number(value.slice(0, 4)));
+    setMonth(Number(value.slice(5, 7)));
+  }
+
+  const selectedDay = day && yearData?.year === year ? yearData.days.find((d) => d.day === day) : undefined;
+
   return (
     <section aria-labelledby="stats-heading" className="space-y-6">
       <div>
@@ -49,6 +144,94 @@ export function Stats({ dashboard }: { dashboard: Dashboard }) {
             ))}
           </ul>
         </details>
+      )}
+
+      <div role="group" aria-label="Filter by year, month and day" className="flex flex-wrap items-end gap-4">
+        <div>
+          <p className="mb-1 text-sm font-medium">Year</p>
+          <div className="flex items-center gap-2">
+            <button type="button" className={BUTTON_QUIET} onClick={() => moveTo(year - 1, month)}>
+              ← {year - 1}
+            </button>
+            <span className="min-w-12 text-center font-semibold tabular-nums">{year}</span>
+            {year < now.getFullYear() && (
+              <button type="button" className={BUTTON_QUIET} onClick={() => moveTo(year + 1, month)}>
+                {year + 1} →
+              </button>
+            )}
+          </div>
+        </div>
+        <div>
+          <label htmlFor="stats-month" className="mb-1 block text-sm font-medium">
+            Month
+          </label>
+          <select
+            id="stats-month"
+            className={INPUT}
+            value={month}
+            onChange={(e) => moveTo(year, Number(e.target.value))}
+          >
+            <option value={0}>Whole year</option>
+            {MONTH_NAMES.map((name, i) => (
+              <option key={name} value={i + 1}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="stats-day" className="mb-1 block text-sm font-medium">
+            Day
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="stats-day"
+              type="date"
+              className={INPUT}
+              value={day ?? ""}
+              onChange={(e) => pickDay(e.target.value)}
+            />
+            {day && (
+              <button type="button" className={BUTTON_QUIET} onClick={() => setDay(null)}>
+                Clear day
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {error && <ErrorBox message={error} />}
+
+      {month !== 0 &&
+        (monthData && monthData.year === year && monthData.month === month ? (
+          <section aria-labelledby="sheet-heading" className={`${CARD} space-y-4`}>
+            <h2 id="sheet-heading" className="font-semibold">
+              Score sheet · {MONTH_NAMES[month - 1]} {year}
+            </h2>
+            <ScorePanel data={monthData} />
+          </section>
+        ) : (
+          <Skeleton label="Loading the score sheet" />
+        ))}
+
+      {day && selectedDay && yearData && (
+        <section aria-labelledby="stats-day-heading" className={`${CARD} space-y-3`}>
+          <h2 id="stats-day-heading" className="font-semibold">
+            Tick a day
+          </h2>
+          <DayPanel day={selectedDay} today={yearData.today} habits={active} onSetDay={onSetDay} />
+        </section>
+      )}
+
+      {yearData && yearData.year === year ? (
+        <Year
+          data={yearData}
+          habits={dashboard.habits}
+          onSetDay={onSetDay}
+          onYear={(delta) => moveTo(year + delta, month)}
+        />
+      ) : (
+        <Skeleton label={`Loading ${year}`} />
       )}
     </section>
   );

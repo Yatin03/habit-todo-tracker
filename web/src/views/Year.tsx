@@ -50,9 +50,9 @@ export function Year({ data, habits, onSetDay, onYear }: Props) {
     <section aria-labelledby="year-heading" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 id="year-heading" className="text-2xl font-semibold tracking-tight">
+          <h2 id="year-heading" className="text-2xl font-semibold tracking-tight">
             {data.year}
-          </h1>
+          </h2>
           <p className="text-sm text-stone-600 dark:text-zinc-400">
             Click a day to edit it. Use arrow keys to move between days.
           </p>
@@ -184,7 +184,7 @@ function overallCell(day: YearDay, active: HabitView[], today: string): HeatCell
   };
 }
 
-function DayPanel({
+export function DayPanel({
   day,
   today,
   habits,

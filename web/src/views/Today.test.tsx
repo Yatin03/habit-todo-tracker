@@ -39,6 +39,7 @@ function renderToday(overrides: Partial<Parameters<typeof Today>[0]> = {}) {
     tasks: [] as TaskView[],
     today: "2026-12-30",
     onTick: vi.fn(),
+    monthData: null,
     onAddTask: vi.fn(async () => {}),
     onTaskDone: vi.fn(),
     ...overrides,

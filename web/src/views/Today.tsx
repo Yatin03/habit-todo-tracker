@@ -1,21 +1,23 @@
 import { type FormEvent, useState } from "react";
 import { Check } from "lucide-react";
-import type { HabitView, TaskView } from "../api";
+import type { HabitView, MonthData, TaskView } from "../api";
 import { colourOf } from "../colours";
 import { longDay, scheduleLabel, shortDay, streakText } from "../format";
 import { HabitIcon } from "../icons";
+import { ScorePanel } from "../ScoreSheet";
 import { BUTTON_QUIET, CARD, Empty, INPUT } from "../ui";
 
 interface Props {
   habits: HabitView[];
   tasks: TaskView[];
   today: string;
+  monthData: MonthData | null;
   onTick: (habit: HabitView, done: boolean) => void;
   onAddTask: (title: string, due: string, expires: boolean) => Promise<void>;
   onTaskDone: (task: TaskView, done: boolean) => void;
 }
 
-export function Today({ habits, tasks, today, onTick, onAddTask, onTaskDone }: Props) {
+export function Today({ habits, tasks, today, monthData, onTick, onAddTask, onTaskDone }: Props) {
   const delayed = tasks.filter((t) => !t.done && t.delay_days > 0);
   const todays = tasks.filter((t) => !delayed.includes(t));
 
@@ -40,6 +42,23 @@ export function Today({ habits, tasks, today, onTick, onAddTask, onTaskDone }: P
           </ul>
         )}
       </Section>
+
+      {monthData && (
+        <section aria-labelledby="sheet-heading" className={`${CARD} space-y-4`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="sheet-heading" className="font-semibold">
+              Score sheet
+            </h2>
+            <p className="text-sm text-stone-600 dark:text-zinc-400">
+              {new Date(monthData.year, monthData.month - 1, 1).toLocaleDateString(undefined, {
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+          </div>
+          <ScorePanel data={monthData} />
+        </section>
+      )}
 
       <Section title="To-dos" count={todays.length}>
         <AddTaskForm today={today} onAdd={onAddTask} />

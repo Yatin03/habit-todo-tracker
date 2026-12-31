@@ -7,12 +7,10 @@ import {
   type HistoryEntry,
   type MonthData,
   type TaskView,
-  type YearData,
 } from "./api";
 import { NEXT_THEME, applyTheme, saveTheme, storedTheme, type Theme } from "./theme";
 import { BUTTON_QUIET, ErrorBox, Skeleton } from "./ui";
 import { Today } from "./views/Today";
-import { Year } from "./views/Year";
 import { MonthView } from "./views/Month";
 import { Stats } from "./views/Stats";
 import { Manage } from "./views/Manage";
@@ -21,7 +19,6 @@ import { History } from "./views/History";
 const ROUTES = [
   { id: "today", label: "Today" },
   { id: "month", label: "Month" },
-  { id: "year", label: "Year" },
   { id: "stats", label: "Stats" },
   { id: "manage", label: "Manage" },
   { id: "history", label: "History" },
@@ -29,7 +26,9 @@ const ROUTES = [
 type Route = (typeof ROUTES)[number]["id"];
 
 function routeFromHash(): Route {
+  // The Year view now lives under Stats; old #/year links still work.
   const id = window.location.hash.replace(/^#\/?/, "");
+  if (id === "year") return "stats";
   return ROUTES.some((r) => r.id === id) ? (id as Route) : "today";
 }
 
@@ -42,8 +41,7 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(storedTheme);
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [dashError, setDashError] = useState<string | null>(null);
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [yearData, setYearData] = useState<YearData | null>(null);
+  const [todayMonth, setTodayMonth] = useState<MonthData | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [monthRef, setMonthRef] = useState(() => {
     const now = new Date();
@@ -81,9 +79,9 @@ export function App() {
     }
   }, []);
 
-  const loadYear = useCallback(async (y: number) => {
+  const loadTodayMonth = useCallback(async (todayKey: string) => {
     try {
-      setYearData(await api.year(y));
+      setTodayMonth(await api.month(Number(todayKey.slice(0, 4)), Number(todayKey.slice(5, 7))));
     } catch (e) {
       setNotice(message(e));
     }
@@ -109,18 +107,19 @@ export function App() {
     void loadDash();
   }, [loadDash]);
 
+  const todayKey = dash?.today;
   useEffect(() => {
-    if (route === "year") void loadYear(year);
+    if (route === "today" && todayKey) void loadTodayMonth(todayKey);
     if (route === "month") void loadMonth(monthRef);
     if (route === "history") void loadHistory();
-  }, [route, year, monthRef, loadYear, loadMonth, loadHistory]);
+  }, [route, todayKey, monthRef, loadTodayMonth, loadMonth, loadHistory]);
 
   const refresh = useCallback(async () => {
     await loadDash();
-    if (route === "year") await loadYear(year);
+    if (route === "today" && todayKey) await loadTodayMonth(todayKey);
     if (route === "month") await loadMonth(monthRef);
     if (route === "history") await loadHistory();
-  }, [route, year, monthRef, loadDash, loadYear, loadMonth, loadHistory]);
+  }, [route, todayKey, monthRef, loadDash, loadTodayMonth, loadMonth, loadHistory]);
 
   // Ticks feel instant: the card updates first, then the server confirms.
   async function tick(habit: HabitView, done: boolean) {
@@ -184,24 +183,13 @@ export function App() {
         habits={today}
         tasks={dash.tasks}
         today={dash.today}
+        monthData={todayMonth}
         onTick={(h, d) => void tick(h, d)}
         onAddTask={addTask}
         onTaskDone={(t, d) => void setTaskDone(t, d)}
       />
       </div>
     );
-  } else if (route === "year") {
-    body =
-      yearData && yearData.year === year ? (
-        <Year
-          data={yearData}
-          habits={dash.habits}
-          onSetDay={(id, day, done) => void setDay(id, day, done)}
-          onYear={(delta) => setYear((y) => y + delta)}
-        />
-      ) : (
-        <Skeleton label={`Loading ${year}`} />
-      );
   } else if (route === "month") {
     body =
       monthData &&
@@ -221,7 +209,7 @@ export function App() {
         <Skeleton label="Loading the month" />
       );
   } else if (route === "stats") {
-    body = <Stats dashboard={dash} />;
+    body = <Stats dashboard={dash} onSetDay={(id, day, done) => void setDay(id, day, done)} />;
   } else if (route === "manage") {
     body = (
       <Manage
